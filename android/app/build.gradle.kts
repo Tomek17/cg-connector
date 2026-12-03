@@ -9,7 +9,12 @@ plugins {
 
 android {
     namespace = "pl.cgconnector.app"
-    compileSdk = 37
+    // Compose 1.13 wymaga API 37.1 (wersja „minor” Androida 17).
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "pl.cgconnector.app"

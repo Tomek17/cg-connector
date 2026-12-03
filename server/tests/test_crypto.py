@@ -7,10 +7,12 @@ from cg_server.crypto import CryptoError, decrypt, encrypt, generate_key, valida
 
 def test_round_trip() -> None:
     key = generate_key()
-    plaintext = '{"di_token": "abc", "di_refresh_token": "def"}'
+    # Długi sekret: krótki ("abc") bywa przypadkiem w losowym base64 szyfrogramu.
+    marker = "ZNACZNIK_DO_TESTU_123"
+    plaintext = f'{{"di_token": "{marker}", "di_refresh_token": "def"}}'
     ciphertext = encrypt(plaintext, key)
     assert ciphertext != plaintext
-    assert "abc" not in ciphertext
+    assert marker not in ciphertext
     assert decrypt(ciphertext, key) == plaintext
 
 
