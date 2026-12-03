@@ -8,11 +8,11 @@ from cg_server.crypto import CryptoError, decrypt, encrypt, generate_key, valida
 def test_round_trip() -> None:
     key = generate_key()
     # Długi sekret: krótki ("abc") bywa przypadkiem w losowym base64 szyfrogramu.
-    token = "TOKEN_GARMINA_DO_TESTU_123"
-    plaintext = f'{{"di_token": "{token}", "di_refresh_token": "def"}}'
+    marker = "ZNACZNIK_DO_TESTU_123"
+    plaintext = f'{{"di_token": "{marker}", "di_refresh_token": "def"}}'
     ciphertext = encrypt(plaintext, key)
     assert ciphertext != plaintext
-    assert token not in ciphertext
+    assert marker not in ciphertext
     assert decrypt(ciphertext, key) == plaintext
 
 
