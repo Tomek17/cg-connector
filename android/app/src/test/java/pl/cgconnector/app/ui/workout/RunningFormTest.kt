@@ -7,6 +7,9 @@ import pl.cgconnector.app.domain.workout.RunStep
 import pl.cgconnector.app.domain.workout.RunStepKind
 import pl.cgconnector.app.domain.workout.StepEnd
 import pl.cgconnector.app.domain.workout.StepTarget
+import pl.cgconnector.app.domain.workout.Stroke
+import pl.cgconnector.app.domain.workout.WorkoutJson
+import pl.cgconnector.app.domain.workout.WorkoutSport
 import pl.cgconnector.app.domain.workout.WorkoutProblem
 import pl.cgconnector.app.domain.workout.WorkoutValidator
 
@@ -62,5 +65,50 @@ class RunningFormTest {
                 WorkoutProblem(WorkoutProblem.Code.DURATION_OUT_OF_RANGE, 2),
                 WorkoutProblem(WorkoutProblem.Code.HR_RANGE_INVALID, 2),
             )
+    }
+
+    @Test
+    fun swimAndBikeTemplates_areValid_andSurviveFormRoundTrip() {
+        for (sport in listOf(WorkoutSport.SWIMMING, WorkoutSport.CYCLING)) {
+            val definition = RunningForm.toDefinition("Trening", RunningForm.template(nextKey, sport), sport, 50)
+            assertThat(WorkoutValidator.validate(definition)).isEmpty()
+            assertThat(definition.sport).isEqualTo(sport)
+            val again = RunningForm.toDefinition("Trening", RunningForm.fromDefinition(definition, nextKey), sport, 50)
+            assertThat(again).isEqualTo(definition)
+        }
+    }
+
+    @Test
+    fun swimStep_usesMetresAndStroke_ignoresTargetsAndRestStroke() {
+        val blocks =
+            listOf(
+                BlockForm(
+                    1,
+                    listOf(
+                        StepForm(2, RunStepKind.INTERVAL, endType = EndType.DISTANCE, distanceM = "100", stroke = Stroke.BREAST),
+                        StepForm(3, RunStepKind.REST, duration = "0:20", stroke = Stroke.FLY, targetType = TargetType.HR_ZONE),
+                    ),
+                    repeatTimes = "4",
+                ),
+            )
+
+        val definition = RunningForm.toDefinition("Basen", blocks, WorkoutSport.SWIMMING)
+        val json = WorkoutJson.encode(definition)
+
+        val repeat = definition.items.single() as RepeatBlock
+        assertThat(repeat.steps[0]).isEqualTo(RunStep(RunStepKind.INTERVAL, StepEnd.Distance(0.1), stroke = Stroke.BREAST))
+        assertThat(repeat.steps[1]).isEqualTo(RunStep(RunStepKind.REST, StepEnd.Time(20)))
+        assertThat(json.toString()).contains("\"distance_m\":100")
+        assertThat(json.toString()).contains("\"pool_m\":25")
+    }
+
+    @Test
+    fun bikeStep_powerTarget() {
+        val step = StepForm(1, RunStepKind.INTERVAL, duration = "10:00", targetType = TargetType.POWER, powerFrom = "220", powerTo = "250")
+        val definition = RunningForm.toDefinition("Rower", listOf(BlockForm(2, listOf(step))), WorkoutSport.CYCLING)
+
+        assertThat(definition.items.single()).isEqualTo(RunStep(RunStepKind.INTERVAL, StepEnd.Time(600), StepTarget.Power(220, 250)))
+        assertThat(targetTypesFor(WorkoutSport.CYCLING)).doesNotContain(TargetType.PACE)
+        assertThat(targetTypesFor(WorkoutSport.SWIMMING)).containsExactly(TargetType.NONE)
     }
 }

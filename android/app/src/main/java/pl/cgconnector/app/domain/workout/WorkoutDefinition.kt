@@ -19,18 +19,36 @@ enum class WorkoutSport(
     STRENGTH("strength"),
     OTHER("other"),
     BOULDERING("bouldering"),
+    CYCLING("cycling"),
+    SWIMMING("swimming"),
     ;
+
+    /** Trening z krokami (rozgrzewka, interwały, powtórzenia): bieg, rower, pływanie. */
+    val hasSteps: Boolean get() = this == RUNNING || this == CYCLING || this == SWIMMING
 
     companion object {
         fun fromApi(value: String): WorkoutSport? = entries.firstOrNull { it.apiValue == value }
     }
 }
 
+/**
+ * Trening z krokami: bieg, rower albo pływanie ([sport]). Dystans kroku zawsze w km (pływanie: 100 m =
+ * 0,1 km; do JSON idzie jako `distance_m`). [poolM]: długość basenu (tylko pływanie, 25 albo 50 m).
+ */
 data class RunningWorkout(
     override val name: String,
     val items: List<RunItem>,
+    override val sport: WorkoutSport = WorkoutSport.RUNNING,
+    val poolM: Int = DEFAULT_POOL_M,
 ) : WorkoutDefinition {
-    override val sport = WorkoutSport.RUNNING
+    init {
+        require(sport.hasSteps)
+    }
+
+    companion object {
+        const val DEFAULT_POOL_M = 25
+        val POOLS = listOf(25, 50)
+    }
 }
 
 data class StrengthWorkout(
@@ -73,7 +91,20 @@ data class RunStep(
     val kind: RunStepKind,
     val end: StepEnd,
     val target: StepTarget? = null,
+    /** Styl pływania (tylko pływanie); `null` = dowolny. */
+    val stroke: Stroke? = null,
 ) : RunItem
+
+/** Styl pływania; [apiValue] jak `stroke` w definicji serwera. */
+enum class Stroke(
+    val apiValue: String,
+) {
+    ANY("any"),
+    FREE("free"),
+    BACK("back"),
+    BREAST("breast"),
+    FLY("fly"),
+}
 
 data class RepeatBlock(
     val times: Int,
@@ -109,6 +140,23 @@ sealed interface StepTarget {
     data class HrRange(
         val fromBpm: Int,
         val toBpm: Int,
+    ) : StepTarget
+
+    /** Moc w watach (rower). */
+    data class Power(
+        val fromW: Int,
+        val toW: Int,
+    ) : StepTarget
+
+    /** Strefa mocy z Garmin Connect (1–7, wymaga ustawionego FTP). */
+    data class PowerZone(
+        val zone: Int,
+    ) : StepTarget
+
+    /** Kadencja w obr./min (rower). */
+    data class Cadence(
+        val fromRpm: Int,
+        val toRpm: Int,
     ) : StepTarget
 }
 

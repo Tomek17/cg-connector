@@ -35,6 +35,7 @@ import pl.cgconnector.app.domain.workout.RunningWorkout
 import pl.cgconnector.app.domain.workout.StepEnd
 import pl.cgconnector.app.domain.workout.StrengthWorkout
 import pl.cgconnector.app.domain.workout.WorkoutDefinition
+import pl.cgconnector.app.domain.workout.WorkoutSport
 
 /** Wybór szablonu: gotowe, własne (z usuwaniem) i zapis bieżącego treningu jako szablonu. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -117,21 +118,26 @@ private fun TemplateRow(
 object TemplateSummary {
     fun describe(definition: WorkoutDefinition): String =
         when (definition) {
-            is RunningWorkout ->
+            is RunningWorkout -> {
+                val swim = definition.sport == WorkoutSport.SWIMMING
                 definition.items.joinToString(" → ") { item ->
                     when (item) {
-                        is RunStep -> end(item)
-                        is RepeatBlock -> "${item.times}× (${item.steps.joinToString(" + ") { end(it) }})"
+                        is RunStep -> end(item, swim)
+                        is RepeatBlock -> "${item.times}× (${item.steps.joinToString(" + ") { end(it, swim) }})"
                     }
                 }
+            }
             is StrengthWorkout -> definition.exercises.joinToString(", ") { StrengthForm.displayName(it.name) }
             is FreeformWorkout -> definition.description
         }
 
-    private fun end(step: RunStep): String =
+    private fun end(
+        step: RunStep,
+        swim: Boolean,
+    ): String =
         when (val end = step.end) {
             is StepEnd.Time -> RunningForm.formatDuration(end.seconds)
-            is StepEnd.Distance -> RunningForm.formatKm(end.km) + " km"
+            is StepEnd.Distance -> if (swim) "${Math.round(end.km * 1000)} m" else RunningForm.formatKm(end.km) + " km"
             StepEnd.LapButton -> "⏱"
         }
 }

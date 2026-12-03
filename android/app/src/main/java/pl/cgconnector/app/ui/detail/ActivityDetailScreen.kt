@@ -43,6 +43,7 @@ import pl.cgconnector.app.R
 import pl.cgconnector.app.domain.Activity
 import pl.cgconnector.app.domain.ActivityDetail
 import pl.cgconnector.app.domain.ActivityTag
+import pl.cgconnector.app.domain.ActivityType
 import pl.cgconnector.app.domain.LoadError
 import pl.cgconnector.app.domain.ExerciseSet
 import pl.cgconnector.app.domain.HrZone
@@ -192,11 +193,20 @@ private fun SummaryCard(activity: Activity) {
             add(R.string.detail_duration to Formatters.duration(activity.durationSec))
             activity.movingDurationSec?.let { add(R.string.detail_moving_duration to Formatters.duration(it)) }
             activity.distanceM?.let { add(R.string.detail_distance to stringResource(R.string.unit_km, Formatters.km(it))) }
-            val pace =
-                activity.paceMinPerKm
-                    ?: Formatters.paceFromSpeed(activity.avgSpeedMps)
-                    ?: Formatters.paceFromDistance(activity.distanceM, activity.durationSec.toDouble())
-            Formatters.pace(pace)?.let { add(R.string.detail_avg_pace to stringResource(R.string.unit_pace, it)) }
+            val speed = activity.avgSpeedMps?.takeIf { it > 0 }
+            when {
+                activity.type == ActivityType.CYCLING && speed != null ->
+                    add(R.string.detail_avg_speed to stringResource(R.string.unit_speed_kmh, speed * 3.6))
+                activity.type == ActivityType.SWIMMING && speed != null ->
+                    Formatters.pace(100.0 / speed / 60.0)?.let { add(R.string.detail_avg_pace to stringResource(R.string.unit_pace_100m, it)) }
+                else -> {
+                    val pace =
+                        activity.paceMinPerKm
+                            ?: Formatters.paceFromSpeed(activity.avgSpeedMps)
+                            ?: Formatters.paceFromDistance(activity.distanceM, activity.durationSec.toDouble())
+                    Formatters.pace(pace)?.let { add(R.string.detail_avg_pace to stringResource(R.string.unit_pace, it)) }
+                }
+            }
             activity.avgHr?.let { add(R.string.detail_avg_hr to stringResource(R.string.unit_bpm, it)) }
             activity.maxHr?.let { add(R.string.detail_max_hr to stringResource(R.string.unit_bpm, it)) }
             activity.elevationGainM?.let { add(R.string.detail_elevation to stringResource(R.string.unit_m, it)) }

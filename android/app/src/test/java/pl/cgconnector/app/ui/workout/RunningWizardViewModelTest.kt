@@ -10,6 +10,9 @@ import pl.cgconnector.app.domain.workout.BuiltInTemplates
 import pl.cgconnector.app.domain.workout.RepeatBlock
 import pl.cgconnector.app.domain.workout.RunStepKind
 import pl.cgconnector.app.domain.workout.RunningWorkout
+import pl.cgconnector.app.domain.workout.WorkoutSport
+import pl.cgconnector.app.domain.workout.StepEnd
+import pl.cgconnector.app.domain.workout.RunStep
 import pl.cgconnector.app.domain.workout.WorkoutProblem
 import pl.cgconnector.app.domain.workout.WorkoutValidator
 import pl.cgconnector.app.testing.FakeWorkoutQueueRepository
@@ -148,5 +151,33 @@ class RunningWizardViewModelTest {
         viewModel.deleteTemplate(saved.id)
 
         assertThat(viewModel.state.value.userTemplates).isEmpty()
+    }
+
+    @Test
+    fun `swimming wizard starts with swim template and saves pool length`() {
+        val swim = RunningWizardViewModel(repository, templates, SavedStateHandle(mapOf("sport" to "swimming")), clock)
+        assertThat(swim.state.value.sport).isEqualTo(WorkoutSport.SWIMMING)
+        assertThat(swim.state.value.name).isEqualTo("Pływanie")
+
+        swim.onPoolChange(50)
+        swim.addStep(RunStepKind.REST)
+        swim.save()
+
+        val definition = repository.enqueued.single().first as RunningWorkout
+        assertThat(definition.sport).isEqualTo(WorkoutSport.SWIMMING)
+        assertThat(definition.poolM).isEqualTo(50)
+        assertThat(definition.items.last()).isEqualTo(RunStep(RunStepKind.REST, StepEnd.Time(30)))
+    }
+
+    @Test
+    fun `cycling built-in templates map to valid forms`() {
+        val bike = RunningWizardViewModel(repository, templates, SavedStateHandle(mapOf("sport" to "cycling")), clock)
+        BuiltInTemplates.CYCLING.forEach { template ->
+            bike.applyTemplate(template)
+            val state = bike.state.value
+            val definition = RunningForm.toDefinition(state.name, state.blocks, state.sport, state.poolM)
+            assertThat(definition).isEqualTo(template)
+            assertThat(WorkoutValidator.validate(definition)).isEmpty()
+        }
     }
 }

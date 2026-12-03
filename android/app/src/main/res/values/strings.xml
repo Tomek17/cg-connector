@@ -37,6 +37,8 @@
     <string name="activity_type_running">Bieg</string>
     <string name="activity_type_strength">Siłownia</string>
     <string name="activity_type_climbing">Wspinaczka</string>
+    <string name="activity_type_cycling">Rower</string>
+    <string name="activity_type_swimming">Pływanie</string>
     <string name="activity_type_other">Inne</string>
 
     <string name="activity_untitled">Trening bez nazwy</string>
@@ -61,6 +63,7 @@
     <string name="detail_moving_duration">Czas w ruchu</string>
     <string name="detail_distance">Dystans</string>
     <string name="detail_avg_pace">Średnie tempo</string>
+    <string name="detail_avg_speed">Średnia prędkość</string>
     <string name="detail_avg_hr">Średnie tętno</string>
     <string name="detail_max_hr">Maks. tętno</string>
     <string name="detail_elevation">Przewyższenie</string>
@@ -95,6 +98,8 @@
     <string name="detail_fetched_at">Szczegóły z %1$s</string>
     <string name="unit_km">%1$s km</string>
     <string name="unit_pace">%1$s min/km</string>
+    <string name="unit_pace_100m">%1$s /100 m</string>
+    <string name="unit_speed_kmh">%1$.1f km/h</string>
     <string name="unit_bpm">%1$d bpm</string>
     <string name="unit_m">%1$.0f m</string>
     <string name="unit_w">%1$d W</string>
@@ -254,6 +259,8 @@
     <string name="workout_sport_strength">Siłownia</string>
     <string name="workout_sport_other">Inne</string>
     <string name="workout_sport_bouldering">Bouldering</string>
+    <string name="workout_sport_cycling">Rower</string>
+    <string name="workout_sport_swimming">Pływanie</string>
 
     <!-- Kreator treningu -->
     <string name="wizard_templates">Szablony</string>
@@ -299,6 +306,12 @@
     <string name="wizard_new_running">Trening biegowy</string>
     <string name="wizard_running_title">Nowy trening biegowy</string>
     <string name="wizard_running_edit_title">Edycja treningu biegowego</string>
+    <string name="wizard_new_cycling">Trening rowerowy</string>
+    <string name="wizard_cycling_title">Nowy trening rowerowy</string>
+    <string name="wizard_cycling_edit_title">Edycja treningu rowerowego</string>
+    <string name="wizard_new_swimming">Trening pływacki</string>
+    <string name="wizard_swimming_title">Nowy trening pływacki</string>
+    <string name="wizard_swimming_edit_title">Edycja treningu pływackiego</string>
     <string name="wizard_new_strength">Trening siłowy</string>
     <string name="wizard_strength_title">Nowy trening siłowy</string>
     <string name="wizard_strength_edit_title">Edycja treningu siłowego</string>
@@ -328,6 +341,18 @@
     <string name="wizard_remove_description">Usuń krok %1$d</string>
     <string name="wizard_duration">Czas (min:s)</string>
     <string name="wizard_distance">Dystans (km)</string>
+    <string name="wizard_distance_m">Dystans (m)</string>
+    <string name="wizard_pool">Basen</string>
+    <string name="wizard_pool_m">%1$d m</string>
+    <string name="wizard_power_from">Moc od (W)</string>
+    <string name="wizard_power_to">Moc do (W)</string>
+    <string name="wizard_cadence_from">Kadencja od (obr./min)</string>
+    <string name="wizard_cadence_to">Kadencja do (obr./min)</string>
+    <string name="stroke_any">Dowolny styl</string>
+    <string name="stroke_free">Kraul</string>
+    <string name="stroke_back">Grzbiet</string>
+    <string name="stroke_breast">Żabka</string>
+    <string name="stroke_fly">Motyl</string>
     <string name="wizard_pace_from">Tempo od (min:s/km)</string>
     <string name="wizard_pace_to">Tempo do (min:s/km)</string>
     <string name="wizard_hr_from">Tętno od (bpm)</string>
@@ -345,12 +370,21 @@
     <string name="target_pace">Tempo</string>
     <string name="target_hr_zone">Strefa tętna</string>
     <string name="target_hr_range">Zakres tętna</string>
+    <string name="target_power">Moc</string>
+    <string name="target_power_zone">Strefa mocy</string>
+    <string name="target_cadence">Kadencja</string>
     <string name="problem_name_empty">Podaj nazwę treningu</string>
     <string name="problem_name_too_long">Nazwa może mieć najwyżej 60 znaków</string>
     <string name="problem_no_steps">Dodaj co najmniej jeden krok</string>
     <string name="problem_too_many_steps">Trening może mieć najwyżej 50 kroków (z powtórzeniami)</string>
-    <string name="problem_duration">czas od 0:01 do 360:00 (min:s)</string>
-    <string name="problem_distance">dystans od 0,01 do 100 km</string>
+    <string name="problem_duration">czas kroku od 0:01 (min:s); najwyżej 6 h w biegu, 12 h na rowerze, 4 h w pływaniu</string>
+    <string name="problem_distance">dystans od 0,01 km; najwyżej 100 km w biegu, 500 km na rowerze</string>
+    <string name="problem_swim_distance">dystans w metrach, wielokrotność długości basenu, najwyżej 10 000 m</string>
+    <string name="problem_pool">basen 25 albo 50 m</string>
+    <string name="problem_power_range">moc od 1 do 2000 W, „od” mniejsze niż „do”</string>
+    <string name="problem_power_zone">strefa mocy od 1 do 7</string>
+    <string name="problem_cadence_range">kadencja od 20 do 200 obr./min, „od” mniejsze niż „do”</string>
+    <string name="problem_target_sport">ten cel nie pasuje do tej dyscypliny</string>
     <string name="problem_pace">tempo od 2:00 do 20:00 min/km</string>
     <string name="problem_hr_zone">strefa tętna od 1 do 5</string>
     <string name="problem_hr_range">tętno od 30 do 250 bpm, „od” mniejsze niż „do”</string>
@@ -377,6 +411,8 @@
     <string name="progress_category_strength">Siłownia</string>
     <string name="progress_category_running">Bieganie</string>
     <string name="progress_category_climbing">Ścianka wspinaczkowa</string>
+    <string name="progress_category_cycling">Kolarstwo</string>
+    <string name="progress_category_swimming">Pływanie</string>
     <plurals name="progress_activities_count">
         <item quantity="one">%1$d aktywność</item>
         <item quantity="few">%1$d aktywności</item>
@@ -469,6 +505,10 @@
     <string name="plan_detail_target_pace">%1$s–%2$s /km</string>
     <string name="plan_detail_target_zone">strefa %1$d</string>
     <string name="plan_detail_target_hr">%1$d–%2$d bpm</string>
+    <string name="plan_detail_target_power">%1$d–%2$d W</string>
+    <string name="plan_detail_target_power_zone">strefa mocy %1$d</string>
+    <string name="plan_detail_target_cadence">%1$d–%2$d obr./min</string>
+    <string name="plan_detail_pool">Basen %1$d m</string>
     <plurals name="plan_detail_sets_reps">
         <item quantity="one">%1$d seria × %2$d powt.</item>
         <item quantity="few">%1$d serie × %2$d powt.</item>

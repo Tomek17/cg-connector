@@ -20,20 +20,35 @@ data class RunSegment(
 )
 
 object RunProfile {
-    /** Tempo przyjmowane do oszacowania czasu kroku na dystans bez celu tempa. */
+    /** Tempo przyjmowane do oszacowania czasu kroku na dystans bez celu tempa (bieg). */
     const val ASSUMED_PACE_SEC_PER_KM = 360
+
+    /** Rower: 25 km/h. */
+    const val ASSUMED_BIKE_SEC_PER_KM = 144
+
+    /** Pływanie: 2:00 na 100 m. */
+    const val ASSUMED_SWIM_SEC_PER_KM = 1200
+
+    fun assumedPace(sport: WorkoutSport): Int =
+        when (sport) {
+            WorkoutSport.CYCLING -> ASSUMED_BIKE_SEC_PER_KM
+            WorkoutSport.SWIMMING -> ASSUMED_SWIM_SEC_PER_KM
+            else -> ASSUMED_PACE_SEC_PER_KM
+        }
 
     /** Czas przyjmowany dla kroku „do przycisku okrążenia”, którego długości nie znamy. */
     const val LAP_BUTTON_SECONDS = 300
 
-    fun segments(workout: RunningWorkout): List<RunSegment> =
-        workout.items.flatMap { item ->
+    fun segments(workout: RunningWorkout): List<RunSegment> {
+        val assumed = assumedPace(workout.sport)
+        return workout.items.flatMap { item ->
             when (item) {
-                is RunStep -> listOf(segment(item, null))
+                is RunStep -> listOf(segment(item, null, assumed))
                 is RepeatBlock ->
-                    (1..item.times).flatMap { round -> item.steps.map { segment(it, round to item.times) } }
+                    (1..item.times).flatMap { round -> item.steps.map { segment(it, round to item.times, assumed) } }
             }
         }
+    }
 
     /** Łączny czas (z oszacowaniami) w sekundach. */
     fun totalSeconds(segments: List<RunSegment>): Int = segments.sumOf { it.seconds }
@@ -54,6 +69,7 @@ object RunProfile {
     private fun segment(
         step: RunStep,
         repeat: Pair<Int, Int>?,
+        assumedSecPerKm: Int,
     ): RunSegment {
         val pace = step.target as? StepTarget.Pace
         val fast = pace?.let { minOf(it.fromSecPerKm, it.toSecPerKm) }
@@ -62,7 +78,7 @@ object RunProfile {
             when (val end = step.end) {
                 is StepEnd.Time -> end.seconds to false
                 is StepEnd.Distance -> {
-                    val secPerKm = if (fast != null && slow != null) (fast + slow) / 2.0 else ASSUMED_PACE_SEC_PER_KM.toDouble()
+                    val secPerKm = if (fast != null && slow != null) (fast + slow) / 2.0 else assumedSecPerKm.toDouble()
                     (end.km * secPerKm).roundToInt() to true
                 }
                 StepEnd.LapButton -> LAP_BUTTON_SECONDS to true

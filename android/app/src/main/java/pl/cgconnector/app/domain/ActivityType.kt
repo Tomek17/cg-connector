@@ -5,6 +5,8 @@ enum class ActivityType(val apiValue: String) {
     RUNNING("running"),
     STRENGTH("strength"),
     CLIMBING("climbing"),
+    CYCLING("cycling"),
+    SWIMMING("swimming"),
     OTHER("other"),
     ;
 

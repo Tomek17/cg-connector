@@ -46,6 +46,8 @@ import pl.cgconnector.app.R
 import pl.cgconnector.app.domain.workout.BuiltInTemplates
 import pl.cgconnector.app.domain.workout.RunStepKind
 import pl.cgconnector.app.domain.workout.RunningWorkout
+import pl.cgconnector.app.domain.workout.Stroke
+import pl.cgconnector.app.domain.workout.WorkoutSport
 import pl.cgconnector.app.ui.components.CloseIconButton
 
 @Composable
@@ -76,7 +78,7 @@ fun RunningWizardRoute(
     )
     if (showTemplates) {
         TemplateSheet(
-            builtIn = BuiltInTemplates.RUNNING,
+            builtIn = BuiltInTemplates.forSport(state.sport),
             mine = state.userTemplates,
             onPick = { template ->
                 (template as? RunningWorkout)?.let(viewModel::applyTemplate)
@@ -105,7 +107,7 @@ private fun RunningWizardScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(stringResource(if (state.isEditing) R.string.wizard_running_edit_title else R.string.wizard_running_title))
+                    Text(stringResource(titleRes(state.sport, state.isEditing)))
                 },
                 navigationIcon = { CloseIconButton(onClick = onCancel) },
                 actions = {
@@ -126,13 +128,27 @@ private fun RunningWizardScreen(
             item {
                 NameAndDateFields(state.name, viewModel::onNameChange, state.date, state.today, viewModel::onDateChange)
             }
+            if (state.sport == WorkoutSport.SWIMMING) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.wizard_pool), style = MaterialTheme.typography.titleSmall)
+                        ChipRow(RunningWorkout.POOLS, state.poolM, { stringResource(R.string.wizard_pool_m, it) }, viewModel::onPoolChange)
+                    }
+                }
+            }
             item { ProblemList(state.problems) }
             itemsIndexed(state.blocks, key = { _, block -> block.key }) { index, block ->
-                BlockCard(index + 1, block, viewModel)
+                BlockCard(index + 1, block, state.sport, viewModel)
             }
             item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(RunStepKind.WARMUP, RunStepKind.INTERVAL, RunStepKind.COOLDOWN).forEach { kind ->
+                    val kinds =
+                        if (state.sport == WorkoutSport.SWIMMING) {
+                            listOf(RunStepKind.WARMUP, RunStepKind.INTERVAL, RunStepKind.REST, RunStepKind.COOLDOWN)
+                        } else {
+                            listOf(RunStepKind.WARMUP, RunStepKind.INTERVAL, RunStepKind.COOLDOWN)
+                        }
+                    kinds.forEach { kind ->
                         OutlinedButton(onClick = { viewModel.addStep(kind) }) {
                             Text(stringResource(R.string.wizard_add, stringResource(kind.labelRes())))
                         }
@@ -148,6 +164,7 @@ private fun RunningWizardScreen(
 private fun BlockCard(
     number: Int,
     block: BlockForm,
+    sport: WorkoutSport,
     viewModel: RunningWizardViewModel,
 ) {
     Card(Modifier.fillMaxWidth()) {
@@ -176,7 +193,7 @@ private fun BlockCard(
                     modifier = Modifier.semantics { contentDescription = description },
                 ) { Text(stringResource(R.string.wizard_remove)) }
             }
-            block.steps.forEach { step -> StepEditor(step) { viewModel.updateStep(block.key, it) } }
+            block.steps.forEach { step -> StepEditor(step, sport) { viewModel.updateStep(block.key, it) } }
         }
     }
 }
@@ -184,19 +201,34 @@ private fun BlockCard(
 @Composable
 private fun StepEditor(
     step: StepForm,
+    sport: WorkoutSport,
     onChange: (StepForm) -> Unit,
 ) {
+    val swim = sport == WorkoutSport.SWIMMING
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         ChipRow(RunStepKind.entries, step.kind, { stringResource(it.labelRes()) }) { onChange(step.copy(kind = it)) }
         ChipRow(EndType.entries, step.endType, { stringResource(it.labelRes()) }) { onChange(step.copy(endType = it)) }
         when (step.endType) {
             EndType.TIME -> NumberField(step.duration, R.string.wizard_duration, KeyboardType.Text) { onChange(step.copy(duration = it)) }
             EndType.DISTANCE ->
-                NumberField(step.distanceKm, R.string.wizard_distance, KeyboardType.Decimal) { onChange(step.copy(distanceKm = it)) }
+                if (swim) {
+                    NumberField(step.distanceM, R.string.wizard_distance_m, KeyboardType.Number) { onChange(step.copy(distanceM = it)) }
+                } else {
+                    NumberField(step.distanceKm, R.string.wizard_distance, KeyboardType.Decimal) { onChange(step.copy(distanceKm = it)) }
+                }
             EndType.LAP -> Unit
         }
-        ChipRow(TargetType.entries, step.targetType, { stringResource(it.labelRes()) }) { onChange(step.copy(targetType = it)) }
-        when (step.targetType) {
+        if (swim) {
+            if (step.kind != RunStepKind.REST) {
+                ChipRow(Stroke.entries, step.stroke, { stringResource(it.labelRes()) }) { onChange(step.copy(stroke = it)) }
+            }
+            return@Column
+        }
+        val targets = targetTypesFor(sport)
+        ChipRow(targets, step.targetType.takeIf { it in targets } ?: TargetType.NONE, { stringResource(it.labelRes()) }) {
+            onChange(step.copy(targetType = it))
+        }
+        when (step.targetType.takeIf { it in targets } ?: TargetType.NONE) {
             TargetType.NONE -> Unit
             TargetType.PACE ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -217,9 +249,47 @@ private fun StepEditor(
                         onChange(step.copy(hrTo = it))
                     }
                 }
+            TargetType.POWER ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NumberField(step.powerFrom, R.string.wizard_power_from, KeyboardType.Number, Modifier.weight(1f)) {
+                        onChange(step.copy(powerFrom = it))
+                    }
+                    NumberField(step.powerTo, R.string.wizard_power_to, KeyboardType.Number, Modifier.weight(1f)) {
+                        onChange(step.copy(powerTo = it))
+                    }
+                }
+            TargetType.POWER_ZONE -> ChipRow((1..7).toList(), step.powerZone, { it.toString() }) { onChange(step.copy(powerZone = it)) }
+            TargetType.CADENCE ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NumberField(step.cadenceFrom, R.string.wizard_cadence_from, KeyboardType.Number, Modifier.weight(1f)) {
+                        onChange(step.copy(cadenceFrom = it))
+                    }
+                    NumberField(step.cadenceTo, R.string.wizard_cadence_to, KeyboardType.Number, Modifier.weight(1f)) {
+                        onChange(step.copy(cadenceTo = it))
+                    }
+                }
         }
     }
 }
+
+private fun titleRes(
+    sport: WorkoutSport,
+    editing: Boolean,
+): Int =
+    when (sport) {
+        WorkoutSport.CYCLING -> if (editing) R.string.wizard_cycling_edit_title else R.string.wizard_cycling_title
+        WorkoutSport.SWIMMING -> if (editing) R.string.wizard_swimming_edit_title else R.string.wizard_swimming_title
+        else -> if (editing) R.string.wizard_running_edit_title else R.string.wizard_running_title
+    }
+
+internal fun Stroke.labelRes(): Int =
+    when (this) {
+        Stroke.ANY -> R.string.stroke_any
+        Stroke.FREE -> R.string.stroke_free
+        Stroke.BACK -> R.string.stroke_back
+        Stroke.BREAST -> R.string.stroke_breast
+        Stroke.FLY -> R.string.stroke_fly
+    }
 
 @Composable
 internal fun <T> ChipRow(
@@ -275,4 +345,7 @@ private fun TargetType.labelRes(): Int =
         TargetType.PACE -> R.string.target_pace
         TargetType.HR_ZONE -> R.string.target_hr_zone
         TargetType.HR_RANGE -> R.string.target_hr_range
+        TargetType.POWER -> R.string.target_power
+        TargetType.POWER_ZONE -> R.string.target_power_zone
+        TargetType.CADENCE -> R.string.target_cadence
     }

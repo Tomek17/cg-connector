@@ -78,6 +78,8 @@ fun ActivityType.categoryRes(): Int =
         ActivityType.STRENGTH -> R.string.progress_category_strength
         ActivityType.RUNNING -> R.string.progress_category_running
         ActivityType.CLIMBING -> R.string.progress_category_climbing
+        ActivityType.CYCLING -> R.string.progress_category_cycling
+        ActivityType.SWIMMING -> R.string.progress_category_swimming
         ActivityType.OTHER -> R.string.activity_type_other
     }
 

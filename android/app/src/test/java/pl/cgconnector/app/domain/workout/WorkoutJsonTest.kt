@@ -74,4 +74,78 @@ class WorkoutJsonTest {
         assertThat(Pace.parse("430")).isNull()
         assertThat(Pace.format(305)).isEqualTo("5:05")
     }
+
+    @Test
+    fun swimming_matchesServerFormat_andRoundTrips() {
+        val workout =
+            RunningWorkout(
+                name = "10x100",
+                items =
+                    listOf(
+                        RunStep(RunStepKind.WARMUP, StepEnd.Distance(0.4), stroke = Stroke.ANY),
+                        RepeatBlock(
+                            10,
+                            listOf(
+                                RunStep(RunStepKind.INTERVAL, StepEnd.Distance(0.1), stroke = Stroke.FREE),
+                                RunStep(RunStepKind.REST, StepEnd.Time(20), stroke = Stroke.FREE),
+                            ),
+                        ),
+                        RunStep(RunStepKind.COOLDOWN, StepEnd.LapButton),
+                    ),
+                sport = WorkoutSport.SWIMMING,
+                poolM = 50,
+            )
+
+        val json = WorkoutJson.encode(workout)
+        assertThat(json).isEqualTo(
+            parse(
+                """
+                {"version": 1, "sport": "swimming", "name": "10x100", "pool_m": 50, "steps": [
+                  {"type": "warmup", "distance_m": 400, "stroke": "any"},
+                  {"type": "repeat", "times": 10, "steps": [
+                    {"type": "interval", "distance_m": 100, "stroke": "free"},
+                    {"type": "rest", "seconds": 20}]},
+                  {"type": "cooldown", "lap_button": true}]}
+                """,
+            ),
+        )
+        val decoded = WorkoutJson.decode(json) as RunningWorkout
+        assertThat(decoded.sport).isEqualTo(WorkoutSport.SWIMMING)
+        assertThat(decoded.poolM).isEqualTo(50)
+        assertThat(WorkoutJson.encode(decoded)).isEqualTo(json)
+    }
+
+    @Test
+    fun cycling_matchesServerFormat_andRoundTrips() {
+        val workout =
+            RunningWorkout(
+                name = "3x10",
+                items =
+                    listOf(
+                        RunStep(RunStepKind.WARMUP, StepEnd.Time(900), StepTarget.PowerZone(2)),
+                        RepeatBlock(
+                            3,
+                            listOf(
+                                RunStep(RunStepKind.INTERVAL, StepEnd.Time(600), StepTarget.Power(220, 250)),
+                                RunStep(RunStepKind.RECOVERY, StepEnd.Distance(2.5), StepTarget.Cadence(85, 95)),
+                            ),
+                        ),
+                    ),
+                sport = WorkoutSport.CYCLING,
+            )
+
+        val json = WorkoutJson.encode(workout)
+        assertThat(json).isEqualTo(
+            parse(
+                """
+                {"version": 1, "sport": "cycling", "name": "3x10", "steps": [
+                  {"type": "warmup", "seconds": 900, "target": {"type": "power_zone", "zone": 2}},
+                  {"type": "repeat", "times": 3, "steps": [
+                    {"type": "interval", "seconds": 600, "target": {"type": "power", "from": 220, "to": 250}},
+                    {"type": "recovery", "distance_km": 2.5, "target": {"type": "cadence", "from": 85, "to": 95}}]}]}
+                """,
+            ),
+        )
+        assertThat(WorkoutJson.decode(json)).isEqualTo(workout)
+    }
 }
