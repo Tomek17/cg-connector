@@ -13,6 +13,7 @@ from cg_server.workout_definition import (
     StrengthDefinition,
     parse_definition,
     preview,
+    to_json,
 )
 
 
@@ -150,7 +151,7 @@ def test_unknown_fields_are_rejected() -> None:
 
 
 def test_unknown_sport_and_version() -> None:
-    assert "sport" in error_of({"sport": "swimming", "name": "x"})
+    assert "sport" in error_of({"sport": "kayaking", "name": "x"})
     assert "version" in error_of({**INTERVALS, "version": 2})
 
 
@@ -225,3 +226,118 @@ def test_other_limits() -> None:
     )
     assert "description" in message
     assert "minutes" in message
+
+
+SWIM = {
+    "sport": "swimming",
+    "name": "10x100",
+    "steps": [
+        {"type": "warmup", "distance_m": 400, "stroke": "any"},
+        {
+            "type": "repeat",
+            "times": 10,
+            "steps": [
+                {"type": "interval", "distance_m": 100, "stroke": "free"},
+                {"type": "rest", "seconds": 20},
+            ],
+        },
+        {"type": "cooldown", "distance_m": 200},
+    ],
+}
+BIKE = {
+    "sport": "cycling",
+    "name": "3x10",
+    "steps": [
+        {"type": "warmup", "seconds": 900, "target": {"type": "power_zone", "zone": 2}},
+        {
+            "type": "repeat",
+            "times": 3,
+            "steps": [
+                {
+                    "type": "interval",
+                    "seconds": 600,
+                    "target": {"type": "power", "from": 220, "to": 250},
+                },
+                {
+                    "type": "recovery",
+                    "seconds": 300,
+                    "target": {"type": "cadence", "from": 85, "to": 95},
+                },
+            ],
+        },
+        {"type": "cooldown", "distance_km": 5},
+    ],
+}
+
+
+def test_swimming_preview_and_default_pool() -> None:
+    definition = parse_definition(SWIM)
+    assert to_json(definition)["pool_m"] == 25
+    assert preview(definition) == (
+        "Swimming: 10x100 (25 m pool)\n"
+        "1. Warmup 400 m any stroke\n"
+        "2. Repeat 10x:\n"
+        "   a. Interval 100 m freestyle\n"
+        "   b. Rest 0:20\n"
+        "3. Cooldown 200 m"
+    )
+
+
+def test_cycling_preview() -> None:
+    assert preview(parse_definition(BIKE)) == (
+        "Cycling: 3x10\n"
+        "1. Warmup 15:00 @ power zone 2\n"
+        "2. Repeat 3x:\n"
+        "   a. Interval 10:00 @ 220-250 W\n"
+        "   b. Recovery 5:00 @ 85-95 rpm\n"
+        "3. Cooldown 5 km"
+    )
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        ({**SWIM, "pool_m": 33}, "pool_m"),
+        ({**SWIM, "steps": [{"type": "interval", "distance_m": 110}]}, "multiples of the pool"),
+        ({**SWIM, "steps": [{"type": "interval", "distance_km": 1}]}, "distance_km"),
+        ({**SWIM, "steps": [{"type": "interval", "distance_m": 100, "stroke": "dog"}]}, "stroke"),
+        ({**SWIM, "steps": [{"type": "interval", "distance_m": 100, "target": {}}]}, "target"),
+        (
+            {
+                **BIKE,
+                "steps": [
+                    {
+                        "type": "interval",
+                        "seconds": 60,
+                        "target": {"type": "pace", "from": "4:00", "to": "5:00"},
+                    }
+                ],
+            },
+            "does not match",
+        ),
+        (
+            {
+                **BIKE,
+                "steps": [
+                    {
+                        "type": "interval",
+                        "seconds": 60,
+                        "target": {"type": "power", "from": 300, "to": 200},
+                    }
+                ],
+            },
+            "lower than 'to' (W)",
+        ),
+        (
+            {
+                **BIKE,
+                "steps": [
+                    {"type": "interval", "seconds": 60, "target": {"type": "power_zone", "zone": 8}}
+                ],
+            },
+            "zone",
+        ),
+    ],
+)
+def test_invalid_swim_and_bike(data: dict[str, Any], expected: str) -> None:
+    assert expected in error_of(data)

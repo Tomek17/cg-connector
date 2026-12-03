@@ -323,7 +323,7 @@ async def test_training_summary_monthly_with_range(
     ("tool", "args"),
     [
         ("list_activities", {"from_date": "2026-11-10", "to_date": "2026-11-01"}),
-        ("list_activities", {"type": "swimming"}),
+        ("list_activities", {"type": "kayaking"}),
         ("list_activities", {"limit": 500}),
         ("get_vo2max_trend", {"from_date": "2026-11-10", "to_date": "2026-11-01"}),
         ("get_training_summary", {"period": "year"}),

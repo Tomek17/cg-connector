@@ -214,3 +214,93 @@ def test_other_with_minutes_has_time_step() -> None:
     assert step["endCondition"]["conditionTypeKey"] == "time"
     assert step["endConditionValue"] == 3600.0
     assert body["estimatedDurationInSecs"] == 3600
+
+
+def _steps(body: dict[str, Any]) -> list[dict[str, Any]]:
+    steps: list[dict[str, Any]] = body["workoutSegments"][0]["workoutSteps"]
+    return steps
+
+
+def test_swimming_pool_strokes_and_metres() -> None:
+    from garminconnect.workout import SwimmingWorkout
+
+    definition = parse_definition(
+        {
+            "sport": "swimming",
+            "name": "10x100",
+            "pool_m": 50,
+            "steps": [
+                {"type": "warmup", "distance_m": 400},
+                {
+                    "type": "repeat",
+                    "times": 10,
+                    "steps": [
+                        {"type": "interval", "distance_m": 100, "stroke": "free"},
+                        {"type": "rest", "seconds": 20},
+                    ],
+                },
+                {"type": "cooldown", "lap_button": True, "stroke": "back"},
+            ],
+        }
+    )
+    assert isinstance(to_garmin_workout(definition), SwimmingWorkout)
+    body = garmin_json(definition)
+    assert body["sportType"]["sportTypeKey"] == "swimming"
+    meter = {"unitId": 1, "unitKey": "meter", "factor": 100.0}
+    assert body["poolLength"] == 50.0 and body["poolLengthUnit"] == meter
+    segment = body["workoutSegments"][0]
+    assert segment["poolLength"] == 50.0 and segment["sportType"]["sportTypeId"] == 4
+    warmup, repeat, cooldown = _steps(body)
+    assert warmup["endCondition"]["conditionTypeKey"] == "distance"
+    assert warmup["endConditionValue"] == 400.0
+    assert warmup["preferredEndConditionUnit"] == meter
+    assert warmup["strokeType"] == {"strokeTypeId": 0, "strokeTypeKey": None, "displayOrder": 0}
+    interval, rest = repeat["workoutSteps"]
+    assert interval["strokeType"]["strokeTypeKey"] == "free"
+    assert interval["strokeType"]["strokeTypeId"] == 6
+    assert rest["stepType"]["stepTypeKey"] == "rest" and "strokeType" not in rest
+    assert rest["endCondition"]["conditionTypeKey"] == "time" and rest["endConditionValue"] == 20
+    assert cooldown["strokeType"]["strokeTypeKey"] == "backstroke"
+    assert cooldown["endCondition"]["conditionTypeKey"] == "lap.button"
+    orders = [warmup["stepOrder"], repeat["stepOrder"], interval["stepOrder"]]
+    assert orders + [rest["stepOrder"], cooldown["stepOrder"]] == [1, 2, 3, 4, 5]
+
+
+def test_cycling_power_cadence_targets() -> None:
+    from garminconnect.workout import CyclingWorkout
+
+    definition = parse_definition(
+        {
+            "sport": "cycling",
+            "name": "Sweet spot",
+            "steps": [
+                {"type": "warmup", "seconds": 600, "target": {"type": "power_zone", "zone": 2}},
+                {
+                    "type": "interval",
+                    "seconds": 1200,
+                    "target": {"type": "power", "from": 220, "to": 250},
+                },
+                {
+                    "type": "recovery",
+                    "distance_km": 2.5,
+                    "target": {"type": "cadence", "from": 85, "to": 95},
+                },
+                {"type": "cooldown", "lap_button": True, "target": {"type": "hr_zone", "zone": 1}},
+            ],
+        }
+    )
+    workout = to_garmin_workout(definition)
+    assert isinstance(workout, CyclingWorkout)
+    body = workout.to_dict()
+    assert body["sportType"]["sportTypeKey"] == "cycling"
+    assert body["estimatedDurationInSecs"] == 1800
+    warmup, interval, recovery, cooldown = _steps(body)
+    assert warmup["targetType"]["workoutTargetTypeKey"] == "power.zone"
+    assert warmup["zoneNumber"] == 2 and "targetValueOne" not in warmup
+    assert interval["targetType"]["workoutTargetTypeKey"] == "power.zone"
+    assert (interval["targetValueOne"], interval["targetValueTwo"]) == (220, 250)
+    assert recovery["targetType"]["workoutTargetTypeKey"] == "cadence"
+    assert (recovery["targetValueOne"], recovery["targetValueTwo"]) == (85, 95)
+    assert recovery["endConditionValue"] == 2500.0
+    assert cooldown["targetType"]["workoutTargetTypeKey"] == "heart.rate.zone"
+    assert "strokeType" not in interval

@@ -133,6 +133,8 @@ def register_workout_tools(
         "zone":2} or {"type":"hr_range","from":140,"to":155}. Strength: {"sport":"strength",
         "name":"A","exercises":[{"exercise":"Barbell Back Squat","sets":3,"reps":5,
         "weight_kg":80,"rest_seconds":120}]}, reps|seconds, Garmin catalog names.
+        Cycling: as run, target power|cadence {from,to} or power_zone. Swimming: pool_m
+        25|50, end distance_m|seconds|lap_button, stroke any|free|back|breast|fly.
         Text only: {"sport":"other"|"bouldering","name":"X","description":"..","minutes":60}."""
         with sessions() as session:
             try:

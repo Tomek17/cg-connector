@@ -110,6 +110,18 @@ def _with_note(data: dict[str, Any], *notes: str | None) -> dict[str, Any]:
     return data
 
 
+def _speed(activity: Activity) -> dict[str, Any]:
+    """Cycling: average km/h; swimming: average pace per 100 m."""
+    speed = activity.avg_speed_mps
+    if not speed:
+        return {}
+    if activity.kind == ActivityKind.CYCLING:
+        return {"kmh": round(speed * 3.6, 1)}
+    if activity.kind == ActivityKind.SWIMMING:
+        return {"pace_100m": fmt_pace(100 / speed)}
+    return {}
+
+
 def activity_item(activity: Activity, tz: ZoneInfo, name_chars: int = NAME_CHARS) -> dict[str, Any]:
     return compact(
         {
@@ -120,6 +132,7 @@ def activity_item(activity: Activity, tz: ZoneInfo, name_chars: int = NAME_CHARS
             "km": km(activity.distance_m),
             "time": fmt_duration(activity.duration_s),
             "pace": fmt_pace(activity.avg_pace_s_per_km),
+            **_speed(activity),
             "hr": whole(activity.avg_hr),
             "elev_m": whole(activity.elevation_gain_m) or None,
             "tag": activity.tag,

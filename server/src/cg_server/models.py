@@ -159,6 +159,8 @@ class ActivityKind(StrEnum):
     RUNNING = "running"
     STRENGTH = "strength"
     CLIMBING = "climbing"
+    CYCLING = "cycling"
+    SWIMMING = "swimming"
     OTHER = "other"
 
 
@@ -274,6 +276,8 @@ class WorkoutSport(StrEnum):
     STRENGTH = "strength"
     OTHER = "other"
     BOULDERING = "bouldering"
+    CYCLING = "cycling"
+    SWIMMING = "swimming"
 
 
 class WorkoutOrigin(StrEnum):

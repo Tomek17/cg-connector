@@ -15,6 +15,27 @@ Running:
     Step end: exactly one of `seconds`, `distance_km`, `lap_button`. Target (optional):
     pace in min/km, `hr_zone` (1-5) or `hr_range` in bpm.
 
+Cycling (same steps as running; distance in km; no pace target):
+    {"sport": "cycling", "name": "3x10 min", "steps": [
+        {"type": "warmup", "seconds": 900},
+        {"type": "repeat", "times": 3, "steps": [
+            {"type": "interval", "seconds": 600,
+             "target": {"type": "power", "from": 220, "to": 250}},
+            {"type": "recovery", "seconds": 300}]},
+        {"type": "cooldown", "lap_button": true}]}
+    Target (optional): `power` in W, `power_zone` (1-7), `cadence` in rpm, `hr_zone`,
+    `hr_range`.
+
+Swimming (pool; distance in metres, `pool_m` 25 or 50 by default 25):
+    {"sport": "swimming", "name": "10x100", "pool_m": 25, "steps": [
+        {"type": "warmup", "distance_m": 400, "stroke": "any"},
+        {"type": "repeat", "times": 10, "steps": [
+            {"type": "interval", "distance_m": 100, "stroke": "free"},
+            {"type": "rest", "seconds": 20}]},
+        {"type": "cooldown", "distance_m": 200}]}
+    Step end: exactly one of `distance_m`, `seconds`, `lap_button`. `stroke` (optional):
+    any, free, back, breast, fly. No targets.
+
 Strength (exercise names from Garmin's catalog, `garminconnect.exercises`):
     {"sport": "strength", "name": "Strength A", "exercises": [
         {"exercise": "Barbell Back Squat", "sets": 3, "reps": 5, "weight_kg": 80,
@@ -28,6 +49,7 @@ Other / bouldering (Garmin has no climbing workout type; both go as Garmin "othe
 """
 
 import re
+from collections.abc import Sequence
 from typing import Annotated, Any, Literal, Self
 
 from garminconnect import exercises as catalog
@@ -120,6 +142,50 @@ class HrRangeTarget(_Model):
 Target = Annotated[PaceTarget | HrZoneTarget | HrRangeTarget, Field(discriminator="type")]
 
 
+class PowerTarget(_Model):
+    """Power range in watts."""
+
+    type: Literal["power"]
+    from_: int = Field(alias="from", ge=1, le=2000)
+    to: int = Field(ge=1, le=2000)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.from_ >= self.to:
+            raise ValueError("'from' must be lower than 'to' (W)")
+        return self
+
+
+class PowerZoneTarget(_Model):
+    """One of the power zones configured in Garmin Connect (needs FTP set)."""
+
+    type: Literal["power_zone"]
+    zone: int = Field(ge=1, le=7)
+
+
+class CadenceTarget(_Model):
+    """Cadence range in rpm."""
+
+    type: Literal["cadence"]
+    from_: int = Field(alias="from", ge=20, le=200)
+    to: int = Field(ge=20, le=200)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.from_ >= self.to:
+            raise ValueError("'from' must be lower than 'to' (rpm)")
+        return self
+
+
+CycleTarget = Annotated[
+    HrZoneTarget | HrRangeTarget | PowerTarget | PowerZoneTarget | CadenceTarget,
+    Field(discriminator="type"),
+]
+AnyTarget = (
+    PaceTarget | HrZoneTarget | HrRangeTarget | PowerTarget | PowerZoneTarget | CadenceTarget
+)
+
+
 class RunStep(_Model):
     type: Literal["warmup", "interval", "recovery", "cooldown", "rest"]
     seconds: int | None = Field(default=None, gt=0, le=6 * 3600)
@@ -135,6 +201,14 @@ class RunStep(_Model):
         return self
 
 
+def _flat_repeat(steps: Any) -> Any:
+    if isinstance(steps, list) and any(
+        isinstance(s, dict) and s.get("type") == "repeat" for s in steps
+    ):
+        raise ValueError("Nested repeats are not supported")
+    return steps
+
+
 class RepeatStep(_Model):
     type: Literal["repeat"]
     times: int = Field(ge=1, le=50)
@@ -143,18 +217,14 @@ class RepeatStep(_Model):
     @field_validator("steps", mode="before")
     @classmethod
     def _flat(cls, steps: Any) -> Any:
-        if isinstance(steps, list) and any(
-            isinstance(s, dict) and s.get("type") == "repeat" for s in steps
-        ):
-            raise ValueError("Nested repeats are not supported")
-        return steps
+        return _flat_repeat(steps)
 
 
 Step = Annotated[RunStep | RepeatStep, Field(discriminator="type")]
 
 
-def count_steps(steps: list[Step]) -> int:
-    return sum(1 + (len(s.steps) if isinstance(s, RepeatStep) else 0) for s in steps)
+def count_steps(steps: Any) -> int:
+    return sum(1 + (len(s.steps) if s.type == "repeat" else 0) for s in steps)
 
 
 class RunningDefinition(_Model):
@@ -169,6 +239,110 @@ class RunningDefinition(_Model):
         if count_steps(self.steps) > MAX_STEPS:
             raise ValueError(f"A workout can have at most {MAX_STEPS} steps (repeats included)")
         return self
+
+
+class CycleStep(_Model):
+    type: Literal["warmup", "interval", "recovery", "cooldown", "rest"]
+    seconds: int | None = Field(default=None, gt=0, le=12 * 3600)
+    distance_km: float | None = Field(default=None, gt=0, le=500)
+    lap_button: bool | None = None
+    target: CycleTarget | None = None
+
+    @model_validator(mode="after")
+    def _one_end_condition(self) -> Self:
+        ends = [self.seconds is not None, self.distance_km is not None, bool(self.lap_button)]
+        if sum(ends) != 1:
+            raise ValueError("Step needs exactly one of seconds, distance_km, lap_button")
+        return self
+
+
+class CycleRepeat(_Model):
+    type: Literal["repeat"]
+    times: int = Field(ge=1, le=50)
+    steps: list[CycleStep] = Field(min_length=1)
+
+    @field_validator("steps", mode="before")
+    @classmethod
+    def _flat(cls, steps: Any) -> Any:
+        return _flat_repeat(steps)
+
+
+CyclingStepItem = Annotated[CycleStep | CycleRepeat, Field(discriminator="type")]
+
+
+class CyclingDefinition(_Model):
+    version: Literal[1] = VERSION
+    sport: Literal["cycling"]
+    name: Name
+    description: Description | None = None
+    steps: list[CyclingStepItem] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _step_limit(self) -> Self:
+        if count_steps(self.steps) > MAX_STEPS:
+            raise ValueError(f"A workout can have at most {MAX_STEPS} steps (repeats included)")
+        return self
+
+
+Stroke = Literal["any", "free", "back", "breast", "fly"]
+
+
+class SwimStep(_Model):
+    type: Literal["warmup", "interval", "recovery", "cooldown", "rest"]
+    seconds: int | None = Field(default=None, gt=0, le=4 * 3600)
+    distance_m: int | None = Field(default=None, gt=0, le=10000)
+    lap_button: bool | None = None
+    stroke: Stroke | None = None
+
+    @model_validator(mode="after")
+    def _one_end_condition(self) -> Self:
+        ends = [self.seconds is not None, self.distance_m is not None, bool(self.lap_button)]
+        if sum(ends) != 1:
+            raise ValueError("Step needs exactly one of seconds, distance_m, lap_button")
+        return self
+
+
+class SwimRepeat(_Model):
+    type: Literal["repeat"]
+    times: int = Field(ge=1, le=50)
+    steps: list[SwimStep] = Field(min_length=1)
+
+    @field_validator("steps", mode="before")
+    @classmethod
+    def _flat(cls, steps: Any) -> Any:
+        return _flat_repeat(steps)
+
+
+SwimStepItem = Annotated[SwimStep | SwimRepeat, Field(discriminator="type")]
+
+
+class SwimmingDefinition(_Model):
+    version: Literal[1] = VERSION
+    sport: Literal["swimming"]
+    name: Name
+    description: Description | None = None
+    pool_m: Literal[25, 50] = 25
+    steps: list[SwimStepItem] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _step_limit(self) -> Self:
+        if count_steps(self.steps) > MAX_STEPS:
+            raise ValueError(f"A workout can have at most {MAX_STEPS} steps (repeats included)")
+        if any(
+            s.distance_m is not None and s.distance_m % self.pool_m for s in _flat_steps(self.steps)
+        ):
+            raise ValueError(
+                f"Swim distances must be multiples of the pool length ({self.pool_m} m)"
+            )
+        return self
+
+
+def _flat_steps(steps: Any) -> list[Any]:
+    """Executable steps, repeat contents included."""
+    result: list[Any] = []
+    for step in steps:
+        result += step.steps if step.type == "repeat" else [step]
+    return result
 
 
 _BY_LOWER_NAME = {" ".join(e["name"].lower().split()): e for e in catalog.EXERCISES}
@@ -245,18 +419,31 @@ class OtherDefinition(_Model):
         return self
 
 
-AnyDefinition = RunningDefinition | StrengthDefinition | OtherDefinition
+AnyDefinition = (
+    RunningDefinition
+    | CyclingDefinition
+    | SwimmingDefinition
+    | StrengthDefinition
+    | OtherDefinition
+)
+# Definitions made of steps (warm-up, intervals, repeats...).
+StepsDefinition = RunningDefinition | CyclingDefinition | SwimmingDefinition
 WorkoutDefinition = Annotated[AnyDefinition, Field(discriminator="sport")]
 _ADAPTER: TypeAdapter[AnyDefinition] = TypeAdapter(WorkoutDefinition)
 # Discriminator values that pydantic puts into error locations; not useful for the reader.
 _TAGS = {
     "running",
+    "cycling",
+    "swimming",
     "strength",
     "other",
     "bouldering",
     "pace",
     "hr_zone",
     "hr_range",
+    "power",
+    "power_zone",
+    "cadence",
     "repeat",
 } | set(
     RunStep.model_fields["type"].annotation.__args__  # type: ignore[union-attr]
@@ -273,7 +460,7 @@ def _format_error(error: Any) -> str:
 
 def parse_definition(data: Any) -> AnyDefinition:
     """Validate a definition (dict from JSON); raise DefinitionError with readable lines."""
-    if isinstance(data, RunningDefinition | StrengthDefinition | OtherDefinition):
+    if isinstance(data, AnyDefinition):
         return data
     try:
         return _ADAPTER.validate_python(data)
@@ -298,24 +485,47 @@ def _pace(seconds: int) -> str:
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
-def _target_text(target: PaceTarget | HrZoneTarget | HrRangeTarget | None) -> str:
+def _target_text(target: AnyTarget | None) -> str:
     if isinstance(target, PaceTarget):
         return f" @ {_pace(target.fastest_s)}-{_pace(target.slowest_s)} /km"
     if isinstance(target, HrZoneTarget):
         return f" @ HR zone {target.zone}"
     if isinstance(target, HrRangeTarget):
         return f" @ {target.from_}-{target.to} bpm"
+    if isinstance(target, PowerTarget):
+        return f" @ {target.from_}-{target.to} W"
+    if isinstance(target, PowerZoneTarget):
+        return f" @ power zone {target.zone}"
+    if isinstance(target, CadenceTarget):
+        return f" @ {target.from_}-{target.to} rpm"
     return ""
 
 
-def _step_text(step: RunStep) -> str:
+STROKE_NAMES = {
+    "any": "any stroke",
+    "free": "freestyle",
+    "back": "backstroke",
+    "breast": "breaststroke",
+    "fly": "butterfly",
+}
+
+
+def _step_text(step: RunStep | CycleStep | SwimStep) -> str:
     if step.seconds is not None:
         end = format_duration(step.seconds)
-    elif step.distance_km is not None:
+    elif isinstance(step, SwimStep) and step.distance_m is not None:
+        end = f"{step.distance_m} m"
+    elif not isinstance(step, SwimStep) and step.distance_km is not None:
         end = f"{step.distance_km:g} km"
     else:
         end = "until lap button"
+    if isinstance(step, SwimStep):
+        stroke = f" {STROKE_NAMES[step.stroke]}" if step.stroke else ""
+        return f"{step.type.capitalize()} {end}{stroke}"
     return f"{step.type.capitalize()} {end}{_target_text(step.target)}"
+
+
+SPORT_LABELS = {"running": "Running", "cycling": "Cycling", "swimming": "Swimming"}
 
 
 def _exercise_text(exercise: Exercise) -> str:
@@ -348,11 +558,16 @@ def preview(definition: AnyDefinition) -> str:
         lines = [f"Strength: {definition.name}"]
         lines += [f"{i}. {_exercise_text(e)}" for i, e in enumerate(definition.exercises, 1)]
         return "\n".join(lines)
-    lines = [f"Running: {definition.name}"]
+    lines = [f"{SPORT_LABELS[definition.sport]}: {definition.name}"]
+    if isinstance(definition, SwimmingDefinition):
+        lines[0] += f" ({definition.pool_m} m pool)"
     for i, step in enumerate(definition.steps, 1):
-        if isinstance(step, RepeatStep):
+        if isinstance(step, RepeatStep | CycleRepeat | SwimRepeat):
             lines.append(f"{i}. Repeat {step.times}x:")
-            lines += [f"   {_letter(j)}. {_step_text(inner)}" for j, inner in enumerate(step.steps)]
+            inner_steps: Sequence[RunStep | CycleStep | SwimStep] = step.steps
+            lines += [
+                f"   {_letter(j)}. {_step_text(inner)}" for j, inner in enumerate(inner_steps)
+            ]
         else:
             lines.append(f"{i}. {_step_text(step)}")
     return "\n".join(lines)
