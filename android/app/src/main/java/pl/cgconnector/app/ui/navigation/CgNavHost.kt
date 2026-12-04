@@ -209,6 +209,7 @@ fun CgNavHost(start: StartScreen) {
                     onOpenVo2Max = { navController.navigate(Vo2MaxDestination) },
                     onOpenSettings = { navController.navigateToTab(SettingsDestination) },
                     onOpenGoal = { navController.navigate(GoalEditorDestination) },
+                    onOpenActivity = { id -> navController.navigate(ActivityDetailDestination(id)) },
                 )
             }
             composable<GoalEditorDestination> { GoalEditorRoute(onDone = { navController.popBackStack() }) }

@@ -1,5 +1,6 @@
 package pl.cgconnector.app.ui.today
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,8 +20,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -31,6 +36,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import pl.cgconnector.app.R
+import pl.cgconnector.app.domain.Activity
+import pl.cgconnector.app.domain.AppZone
 import pl.cgconnector.app.domain.Freshness
 import pl.cgconnector.app.domain.RaceGoal
 import pl.cgconnector.app.domain.ServerState
@@ -61,6 +68,7 @@ fun TodayRoute(
     onOpenVo2Max: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenGoal: () -> Unit,
+    onOpenActivity: (Long) -> Unit = {},
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,6 +88,7 @@ fun TodayRoute(
         onOpenVo2Max = onOpenVo2Max,
         onOpenSettings = onOpenSettings,
         onOpenGoal = onOpenGoal,
+        onOpenActivity = onOpenActivity,
     )
 }
 
@@ -92,6 +101,7 @@ fun TodayScreen(
     onOpenVo2Max: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenGoal: () -> Unit,
+    onOpenActivity: (Long) -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -108,7 +118,7 @@ fun TodayScreen(
         ) {
             GoalCard(state.goal, state.today, onOpenGoal)
             NextWorkoutCard(state.nextWorkout, state.today, onOpenPlan)
-            WeekCard(state.week)
+            WeekCard(state.week, onOpenActivity)
             Vo2Card(state, onOpenVo2Max)
             ServerLine(state, onOpenSettings)
             SyncNowButton()
@@ -209,14 +219,27 @@ private fun distanceLabel(km: Double): String =
         ?: stringResource(R.string.unit_km, String.format(Formatters.POLISH, "%.1f", km))
 
 @Composable
-private fun WeekCard(week: WeekSummary) {
+private fun WeekCard(
+    week: WeekSummary,
+    onOpenActivity: (Long) -> Unit,
+) {
+    // Rozwinięty typ: dotknięcie wiersza pokazuje treningi tego typu z tygodnia.
+    var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.today_this_week), style = MaterialTheme.typography.labelLarge)
             if (week.count == 0) {
                 Text(stringResource(R.string.today_week_empty), style = MaterialTheme.typography.bodyMedium)
             } else {
-                week.byType.forEach { TypeRow(it) }
+                week.byType.forEach { totals ->
+                    val open = expanded == totals.type.apiValue
+                    TypeRow(totals, open) { expanded = if (open) null else totals.type.apiValue }
+                    if (open) {
+                        week.activities.filter { it.type == totals.type }.sortedBy { it.startTime }.forEach { activity ->
+                            WeekActivityRow(activity) { onOpenActivity(activity.id) }
+                        }
+                    }
+                }
                 Text(
                     stringResource(
                         R.string.today_week_total,
@@ -231,8 +254,16 @@ private fun WeekCard(week: WeekSummary) {
 }
 
 @Composable
-private fun TypeRow(totals: TypeTotals) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun TypeRow(
+    totals: TypeTotals,
+    open: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         ActivityTypeIcon(totals.type)
         Column(Modifier.weight(1f)) {
             Text(stringResource(totals.type.labelRes()), style = MaterialTheme.typography.titleSmall)
@@ -244,8 +275,40 @@ private fun TypeRow(totals: TypeTotals) {
         totals.distanceM?.takeIf { it > 0 }?.let {
             Text(stringResource(R.string.unit_km, Formatters.km(it)), style = MaterialTheme.typography.titleMedium)
         }
+        Text(if (open) "▴" else "▾", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.outline)
     }
 }
+
+/** Jeden trening z tygodnia pod rozwiniętym typem; dotknięcie otwiera szczegóły. */
+@Composable
+private fun WeekActivityRow(
+    activity: Activity,
+    onClick: () -> Unit,
+) {
+    val details =
+        listOfNotNull(
+            WEEK_DAY.format(activity.startTime.atZone(AppZone.WARSAW)),
+            Formatters.duration(activity.durationSec),
+            activity.distanceM?.takeIf { it > 0 }?.let { stringResource(R.string.unit_km, Formatters.km(it)) },
+        ).joinToString(" · ")
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.small)
+                .clickable(onClick = onClick)
+                .padding(start = 52.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(activity.name ?: stringResource(R.string.activity_untitled), style = MaterialTheme.typography.bodyMedium)
+            Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.outline)
+    }
+}
+
+private val WEEK_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMM", Formatters.POLISH)
 
 @Composable
 private fun Vo2Card(
