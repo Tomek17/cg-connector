@@ -159,7 +159,7 @@ def test_activities_default_range_is_last_365_days(
     [
         {"from": "2026-11-10", "to": "2026-11-01"},
         {"from": "nie-data"},
-        {"type": "swimming"},
+        {"type": "kayaking"},
         {"limit": 0},
         {"limit": 5000},
     ],

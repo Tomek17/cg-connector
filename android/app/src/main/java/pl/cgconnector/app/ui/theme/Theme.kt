@@ -125,6 +125,8 @@ private val SportLight =
         ActivityType.RUNNING to SportColors(Color(0xFFD8E2FF), Color(0xFF0E4492)),
         ActivityType.STRENGTH to SportColors(Color(0xFFFFDBCB), Color(0xFF7A3000)),
         ActivityType.CLIMBING to SportColors(Color(0xFFB4F1C8), Color(0xFF10512F)),
+        ActivityType.CYCLING to SportColors(Color(0xFFFFE08A), Color(0xFF5C4300)),
+        ActivityType.SWIMMING to SportColors(Color(0xFFB2EBF2), Color(0xFF004F58)),
         ActivityType.OTHER to SportColors(Color(0xFFE9DDFF), Color(0xFF4F378A)),
     )
 
@@ -133,10 +135,12 @@ private val SportDark =
         ActivityType.RUNNING to SportColors(Color(0xFF0E4492), Color(0xFFD8E2FF)),
         ActivityType.STRENGTH to SportColors(Color(0xFF7A3000), Color(0xFFFFDBCB)),
         ActivityType.CLIMBING to SportColors(Color(0xFF10512F), Color(0xFFB4F1C8)),
+        ActivityType.CYCLING to SportColors(Color(0xFF5C4300), Color(0xFFFFE08A)),
+        ActivityType.SWIMMING to SportColors(Color(0xFF004F58), Color(0xFFB2EBF2)),
         ActivityType.OTHER to SportColors(Color(0xFF4F378A), Color(0xFFE9DDFF)),
     )
 
-/** Bieg: granat, siłownia: pomarańcz, wspinaczka: zieleń, inne: fiolet. */
+/** Bieg: granat, siłownia: pomarańcz, wspinaczka: zieleń, rower: żółć, pływanie: turkus, inne: fiolet. */
 @Composable
 fun sportColors(type: ActivityType): SportColors = (if (isSystemInDarkTheme()) SportDark else SportLight).getValue(type)
 

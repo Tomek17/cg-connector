@@ -87,9 +87,13 @@ data class TagProgressDestination(
     val exercise: String? = null,
 )
 
-/** [copyFromId]: id wpisu Planu do skopiowania; nazwa pola = `RunningWizardViewModel.ARG_COPY_FROM_ID`. */
+/**
+ * Kreator treningu z krokami. [sport]: `running`, `cycling` albo `swimming` (`RunningWizardViewModel.ARG_SPORT`).
+ * [copyFromId]: id wpisu Planu do skopiowania; nazwa pola = `RunningWizardViewModel.ARG_COPY_FROM_ID`.
+ */
 @Serializable
 data class RunningWizardDestination(
+    val sport: String = "running",
     val copyFromId: Long = RunningWizardViewModel.NO_COPY,
     /** Id wpisu Planu do edycji (zastąpienia); nazwa pola = `RunningWizardViewModel.ARG_REPLACE_ID`. */
     val replaceId: Long = RunningWizardViewModel.NO_COPY,
@@ -213,7 +217,8 @@ fun CgNavHost(start: StartScreen) {
                 QueueRoute(
                     onCopy = { item ->
                         when (item.sport) {
-                            WorkoutSport.RUNNING -> navController.navigate(RunningWizardDestination(copyFromId = item.id))
+                            WorkoutSport.RUNNING, WorkoutSport.CYCLING, WorkoutSport.SWIMMING ->
+                                navController.navigate(RunningWizardDestination(item.sport.apiValue, copyFromId = item.id))
                             WorkoutSport.STRENGTH -> navController.navigate(StrengthWizardDestination(copyFromId = item.id))
                             WorkoutSport.OTHER, WorkoutSport.BOULDERING ->
                                 navController.navigate(FreeformWizardDestination(item.sport.apiValue, copyFromId = item.id))
@@ -223,7 +228,7 @@ fun CgNavHost(start: StartScreen) {
                     onOpen = { item -> navController.navigate(PlanWorkoutDestination(item.id)) },
                     floatingActionButton = {
                         NewWorkoutButton(
-                            onNewRunning = { navController.navigate(RunningWizardDestination()) },
+                            onNewSteps = { sport -> navController.navigate(RunningWizardDestination(sport.apiValue)) },
                             onNewStrength = { navController.navigate(StrengthWizardDestination()) },
                             onNewFreeform = { sport -> navController.navigate(FreeformWizardDestination(sport.apiValue)) },
                         )
@@ -235,7 +240,8 @@ fun CgNavHost(start: StartScreen) {
                     onBack = { navController.popBackStack() },
                     onEdit = { item ->
                         when (item.sport) {
-                            WorkoutSport.RUNNING -> navController.navigate(RunningWizardDestination(replaceId = item.id))
+                            WorkoutSport.RUNNING, WorkoutSport.CYCLING, WorkoutSport.SWIMMING ->
+                                navController.navigate(RunningWizardDestination(item.sport.apiValue, replaceId = item.id))
                             WorkoutSport.STRENGTH -> navController.navigate(StrengthWizardDestination(replaceId = item.id))
                             else -> Unit
                         }

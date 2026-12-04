@@ -111,8 +111,15 @@ class _Paced:
         return fn(*args)
 
 
+CYCLING_KEYS = ("cycl", "bik", "ride", "spin")
+
+
 def normalize_kind(type_key: str) -> ActivityKind:
     key = type_key.lower()
+    if "swim" in key:
+        return ActivityKind.SWIMMING
+    if any(k in key for k in CYCLING_KEYS):
+        return ActivityKind.CYCLING
     if "run" in key:
         return ActivityKind.RUNNING
     if "strength" in key:

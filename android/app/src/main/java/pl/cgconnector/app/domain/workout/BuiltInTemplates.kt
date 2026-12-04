@@ -56,6 +56,84 @@ object BuiltInTemplates {
             RunningWorkout("Długie wybieganie 15 km", listOf(km(RunStepKind.INTERVAL, 15.0, EASY))),
         )
 
+    private val BIKE = WorkoutSport.CYCLING
+
+    val CYCLING: List<RunningWorkout> =
+        listOf(
+            RunningWorkout(
+                "Sweet spot 3×10 min",
+                listOf(WARMUP, RepeatBlock(3, listOf(time(RunStepKind.INTERVAL, 10), time(RunStepKind.RECOVERY, 5))), COOLDOWN),
+                BIKE,
+            ),
+            RunningWorkout(
+                "VO2max 5×4 min",
+                listOf(WARMUP, RepeatBlock(5, listOf(time(RunStepKind.INTERVAL, 4), time(RunStepKind.RECOVERY, 4))), COOLDOWN),
+                BIKE,
+            ),
+            RunningWorkout(
+                "Kadencja 6×1 min (100+ obr./min)",
+                listOf(
+                    WARMUP,
+                    RepeatBlock(
+                        6,
+                        listOf(time(RunStepKind.INTERVAL, 1, target = StepTarget.Cadence(100, 115)), time(RunStepKind.RECOVERY, 2)),
+                    ),
+                    COOLDOWN,
+                ),
+                BIKE,
+            ),
+            RunningWorkout(
+                "Spokojna jazda 60 min",
+                listOf(time(RunStepKind.WARMUP, 10), time(RunStepKind.INTERVAL, 45, target = EASY), time(RunStepKind.COOLDOWN, 5)),
+                BIKE,
+            ),
+        )
+
+    private fun swim(
+        kind: RunStepKind,
+        metres: Int,
+        stroke: Stroke = Stroke.ANY,
+    ) = RunStep(kind, StepEnd.Distance(metres / 1000.0), stroke = stroke)
+
+    private fun rest(seconds: Int) = RunStep(RunStepKind.REST, StepEnd.Time(seconds))
+
+    private val SWIM = WorkoutSport.SWIMMING
+
+    val SWIMMING: List<RunningWorkout> =
+        listOf(
+            RunningWorkout(
+                "10×100 m kraul",
+                listOf(
+                    swim(RunStepKind.WARMUP, 300),
+                    RepeatBlock(10, listOf(swim(RunStepKind.INTERVAL, 100, Stroke.FREE), rest(20))),
+                    swim(RunStepKind.COOLDOWN, 200),
+                ),
+                SWIM,
+            ),
+            RunningWorkout(
+                "Technika 8×50 m",
+                listOf(
+                    swim(RunStepKind.WARMUP, 200),
+                    RepeatBlock(8, listOf(swim(RunStepKind.INTERVAL, 50), rest(15))),
+                    swim(RunStepKind.COOLDOWN, 100),
+                ),
+                SWIM,
+            ),
+            RunningWorkout(
+                "Ciągłe 1500 m",
+                listOf(swim(RunStepKind.WARMUP, 200), swim(RunStepKind.INTERVAL, 1500, Stroke.FREE), swim(RunStepKind.COOLDOWN, 100)),
+                SWIM,
+            ),
+        )
+
+    /** Gotowe szablony dla kreatora z krokami (bieg, rower, pływanie). */
+    fun forSport(sport: WorkoutSport): List<RunningWorkout> =
+        when (sport) {
+            WorkoutSport.CYCLING -> CYCLING
+            WorkoutSport.SWIMMING -> SWIMMING
+            else -> RUNNING
+        }
+
     private fun reps(
         name: String,
         sets: Int,

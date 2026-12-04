@@ -127,6 +127,12 @@ private fun Code.textRes(): Int =
         Code.PACE_OUT_OF_RANGE -> R.string.problem_pace
         Code.HR_ZONE_OUT_OF_RANGE -> R.string.problem_hr_zone
         Code.HR_RANGE_INVALID -> R.string.problem_hr_range
+        Code.POWER_RANGE_INVALID -> R.string.problem_power_range
+        Code.POWER_ZONE_OUT_OF_RANGE -> R.string.problem_power_zone
+        Code.CADENCE_RANGE_INVALID -> R.string.problem_cadence_range
+        Code.TARGET_NOT_FOR_SPORT -> R.string.problem_target_sport
+        Code.SWIM_DISTANCE_INVALID -> R.string.problem_swim_distance
+        Code.POOL_INVALID -> R.string.problem_pool
         Code.REPEAT_TIMES_OUT_OF_RANGE -> R.string.problem_repeat_times
         Code.REPEAT_EMPTY -> R.string.problem_repeat_empty
         Code.NO_EXERCISES -> R.string.problem_no_exercises

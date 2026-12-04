@@ -191,6 +191,8 @@ internal fun sportLabel(sport: WorkoutSport?): String? =
         WorkoutSport.STRENGTH -> stringResource(R.string.workout_sport_strength)
         WorkoutSport.OTHER -> stringResource(R.string.workout_sport_other)
         WorkoutSport.BOULDERING -> stringResource(R.string.workout_sport_bouldering)
+        WorkoutSport.CYCLING -> stringResource(R.string.workout_sport_cycling)
+        WorkoutSport.SWIMMING -> stringResource(R.string.workout_sport_swimming)
         null -> null
     }
 

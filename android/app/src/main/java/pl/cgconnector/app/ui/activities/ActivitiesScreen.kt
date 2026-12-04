@@ -233,8 +233,16 @@ private fun ActivityRow(
                     buildList {
                         add(Formatters.duration(activity.durationSec))
                         activity.distanceM?.let { add(stringResource(R.string.activity_distance_km, it / 1000.0)) }
-                        if (activity.type == ActivityType.RUNNING) {
-                            Formatters.pace(activity.averagePace())?.let { add(stringResource(R.string.unit_pace, it)) }
+                        when (activity.type) {
+                            ActivityType.RUNNING ->
+                                Formatters.pace(activity.averagePace())?.let { add(stringResource(R.string.unit_pace, it)) }
+                            ActivityType.CYCLING ->
+                                activity.avgSpeedMps?.takeIf { it > 0 }?.let { add(stringResource(R.string.unit_speed_kmh, it * 3.6)) }
+                            ActivityType.SWIMMING ->
+                                activity.avgSpeedMps?.takeIf { it > 0 }?.let {
+                                    Formatters.pace(100.0 / it / 60.0)?.let { pace -> add(stringResource(R.string.unit_pace_100m, pace)) }
+                                }
+                            else -> Unit
                         }
                         activity.avgHr?.let { add(stringResource(R.string.activity_avg_hr, it)) }
                     }
@@ -256,6 +264,8 @@ internal fun ActivityType.labelRes(): Int =
         ActivityType.RUNNING -> R.string.activity_type_running
         ActivityType.STRENGTH -> R.string.activity_type_strength
         ActivityType.CLIMBING -> R.string.activity_type_climbing
+        ActivityType.CYCLING -> R.string.activity_type_cycling
+        ActivityType.SWIMMING -> R.string.activity_type_swimming
         ActivityType.OTHER -> R.string.activity_type_other
     }
 

@@ -17,7 +17,8 @@ import pl.cgconnector.app.domain.workout.WorkoutSport
 /** „Nowy trening” na ekranie kolejki: wybór rodzaju otwiera kreator. */
 @Composable
 fun NewWorkoutButton(
-    onNewRunning: () -> Unit,
+    /** Kreator z krokami: bieg, rower albo pływanie. */
+    onNewSteps: (WorkoutSport) -> Unit,
     onNewStrength: () -> Unit,
     onNewFreeform: (WorkoutSport) -> Unit,
 ) {
@@ -29,7 +30,21 @@ fun NewWorkoutButton(
                 text = { Text(stringResource(R.string.wizard_new_running)) },
                 onClick = {
                     expanded = false
-                    onNewRunning()
+                    onNewSteps(WorkoutSport.RUNNING)
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.wizard_new_cycling)) },
+                onClick = {
+                    expanded = false
+                    onNewSteps(WorkoutSport.CYCLING)
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.wizard_new_swimming)) },
+                onClick = {
+                    expanded = false
+                    onNewSteps(WorkoutSport.SWIMMING)
                 },
             )
             DropdownMenuItem(

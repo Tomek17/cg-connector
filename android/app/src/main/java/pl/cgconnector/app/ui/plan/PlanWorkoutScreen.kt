@@ -54,6 +54,8 @@ import pl.cgconnector.app.domain.workout.StepEnd
 import pl.cgconnector.app.domain.workout.StepTarget
 import pl.cgconnector.app.domain.workout.StrengthExercise
 import pl.cgconnector.app.domain.workout.StrengthWorkout
+import pl.cgconnector.app.domain.workout.Stroke
+import pl.cgconnector.app.domain.workout.WorkoutSport
 import pl.cgconnector.app.ui.components.BackIconButton
 import pl.cgconnector.app.ui.components.StatusBadge
 import pl.cgconnector.app.ui.format.Formatters
@@ -166,7 +168,9 @@ private fun LazyListScope.running(workout: RunningWorkout) {
             }
         }
     }
-    itemsIndexed(workout.items, key = { index, _ -> "run-$index" }) { _, runItem -> RunItemCard(runItem) }
+    val swim = workout.sport == WorkoutSport.SWIMMING
+    if (swim) item(key = "pool") { Text(stringResource(R.string.plan_detail_pool, workout.poolM), style = MaterialTheme.typography.bodyMedium) }
+    itemsIndexed(workout.items, key = { index, _ -> "run-$index" }) { _, runItem -> RunItemCard(runItem, swim) }
 }
 
 @Composable
@@ -222,14 +226,17 @@ private fun RunStepKind.legendRes(): Int =
     }
 
 @Composable
-private fun RunItemCard(item: RunItem) {
+private fun RunItemCard(
+    item: RunItem,
+    swim: Boolean,
+) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             when (item) {
-                is RunStep -> StepLine(item)
+                is RunStep -> StepLine(item, swim)
                 is RepeatBlock -> {
                     Text(stringResource(R.string.plan_detail_repeat, item.times), style = MaterialTheme.typography.titleSmall)
-                    item.steps.forEach { StepLine(it, Modifier.padding(start = 12.dp)) }
+                    item.steps.forEach { StepLine(it, swim, Modifier.padding(start = 12.dp)) }
                 }
             }
         }
@@ -239,12 +246,18 @@ private fun RunItemCard(item: RunItem) {
 @Composable
 private fun StepLine(
     step: RunStep,
+    swim: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val end =
         when (val e = step.end) {
             is StepEnd.Time -> RunningForm.formatDuration(e.seconds)
-            is StepEnd.Distance -> stringResource(R.string.unit_km, RunningForm.formatKm(e.km))
+            is StepEnd.Distance ->
+                if (swim) {
+                    stringResource(R.string.unit_m, e.km * 1000)
+                } else {
+                    stringResource(R.string.unit_km, RunningForm.formatKm(e.km))
+                }
             StepEnd.LapButton -> stringResource(R.string.end_lap)
         }
     val target =
@@ -256,7 +269,10 @@ private fun StepLine(
             }
             is StepTarget.HrZone -> stringResource(R.string.plan_detail_target_zone, t.zone)
             is StepTarget.HrRange -> stringResource(R.string.plan_detail_target_hr, t.fromBpm, t.toBpm)
-            null -> null
+            is StepTarget.Power -> stringResource(R.string.plan_detail_target_power, t.fromW, t.toW)
+            is StepTarget.PowerZone -> stringResource(R.string.plan_detail_target_power_zone, t.zone)
+            is StepTarget.Cadence -> stringResource(R.string.plan_detail_target_cadence, t.fromRpm, t.toRpm)
+            null -> step.stroke?.takeIf { swim && it != Stroke.ANY }?.let { stringResource(it.labelRes()) }
         }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(color = kindColor(step.kind), shape = RoundedCornerShape(2.dp), modifier = Modifier.size(10.dp)) {}

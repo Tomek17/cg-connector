@@ -88,4 +88,40 @@ class WorkoutValidatorTest {
         assertThat(WorkoutValidator.validateDate(today.minusDays(1), today)?.code).isEqualTo(Code.DATE_IN_PAST)
         assertThat(WorkoutValidator.validateDate(today.plusDays(366), today)?.code).isEqualTo(Code.DATE_TOO_FAR)
     }
+
+    @Test
+    fun swimming_distancesInPoolLengths_noTargets() {
+        fun swim(
+            vararg steps: RunStep,
+            pool: Int = 25,
+        ) = RunningWorkout("Basen", steps.toList(), WorkoutSport.SWIMMING, pool)
+
+        assertThat(codes(swim(RunStep(RunStepKind.INTERVAL, StepEnd.Distance(0.1), stroke = Stroke.FREE)))).isEmpty()
+        assertThat(codes(swim(RunStep(RunStepKind.INTERVAL, StepEnd.Distance(0.11)))))
+            .containsExactly(Code.SWIM_DISTANCE_INVALID)
+        assertThat(codes(swim(RunStep(RunStepKind.INTERVAL, StepEnd.Distance(0.075)), pool = 50)))
+            .containsExactly(Code.SWIM_DISTANCE_INVALID)
+        assertThat(codes(swim(RunStep(RunStepKind.INTERVAL, StepEnd.Time(60)), pool = 33))).containsExactly(Code.POOL_INVALID)
+        assertThat(codes(swim(RunStep(RunStepKind.INTERVAL, StepEnd.Time(60), StepTarget.HrZone(2)))))
+            .containsExactly(Code.TARGET_NOT_FOR_SPORT)
+    }
+
+    @Test
+    fun cycling_powerAndCadenceTargets_noPace() {
+        fun bike(target: StepTarget) = RunningWorkout("Rower", listOf(RunStep(RunStepKind.INTERVAL, StepEnd.Time(600), target)), WorkoutSport.CYCLING)
+
+        assertThat(codes(bike(StepTarget.Power(200, 250)))).isEmpty()
+        assertThat(codes(bike(StepTarget.PowerZone(7)))).isEmpty()
+        assertThat(codes(bike(StepTarget.Cadence(85, 95)))).isEmpty()
+        assertThat(codes(bike(StepTarget.Power(250, 200)))).containsExactly(Code.POWER_RANGE_INVALID)
+        assertThat(codes(bike(StepTarget.PowerZone(8)))).containsExactly(Code.POWER_ZONE_OUT_OF_RANGE)
+        assertThat(codes(bike(StepTarget.Cadence(10, 95)))).containsExactly(Code.CADENCE_RANGE_INVALID)
+        assertThat(codes(bike(StepTarget.Pace(240, 260)))).containsExactly(Code.TARGET_NOT_FOR_SPORT)
+        val long = RunningWorkout("Długo", listOf(RunStep(RunStepKind.INTERVAL, StepEnd.Distance(150.0))), WorkoutSport.CYCLING)
+        assertThat(codes(long)).isEmpty()
+        assertThat(codes(RunningWorkout("Bieg", listOf(RunStep(RunStepKind.INTERVAL, StepEnd.Distance(150.0))))))
+            .containsExactly(Code.DISTANCE_OUT_OF_RANGE)
+        assertThat(codes(RunningWorkout("Bieg", listOf(RunStep(RunStepKind.INTERVAL, StepEnd.Time(60), StepTarget.Power(1, 2))))))
+            .containsExactly(Code.TARGET_NOT_FOR_SPORT)
+    }
 }

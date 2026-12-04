@@ -10,7 +10,7 @@ import pl.cgconnector.app.data.repository.UserTemplate
 class TemplatesAndCatalogTest {
     @Test
     fun `json round trip keeps every built-in template`() {
-        (BuiltInTemplates.RUNNING + BuiltInTemplates.STRENGTH).forEach { template ->
+        (BuiltInTemplates.RUNNING + BuiltInTemplates.CYCLING + BuiltInTemplates.SWIMMING + BuiltInTemplates.STRENGTH).forEach { template ->
             assertThat(WorkoutJson.decode(WorkoutJson.encode(template))).isEqualTo(template)
         }
     }
@@ -38,7 +38,7 @@ class TemplatesAndCatalogTest {
 
     @Test
     fun `built-in templates are valid and use catalog exercises`() {
-        (BuiltInTemplates.RUNNING + BuiltInTemplates.STRENGTH).forEach { template ->
+        (BuiltInTemplates.RUNNING + BuiltInTemplates.CYCLING + BuiltInTemplates.SWIMMING + BuiltInTemplates.STRENGTH).forEach { template ->
             assertThat(WorkoutValidator.validate(template)).isEmpty()
         }
         BuiltInTemplates.STRENGTH.flatMap { it.exercises }.forEach { exercise ->

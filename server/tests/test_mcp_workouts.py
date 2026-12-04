@@ -230,7 +230,8 @@ async def test_workout_tools_fit_in_2_kb(app: FastAPI, codes: dict[str, str]) ->
     assert set(tools) == set(TOOLS)
     dumped = [t.model_dump(mode="json", by_alias=True, exclude_none=True) for t in tools.values()]
     text = json.dumps(dumped, separators=(",", ":"))
-    # ~2 KB of schema and descriptions plus ~120 B of safety annotations (readOnly/destructive).
-    assert len(text.encode()) < 2200, len(text.encode())
+    # ~2 KB of schema and descriptions plus ~120 B of safety annotations (readOnly/destructive),
+    # plus ~250 B for cycling and swimming.
+    assert len(text.encode()) < 2400, len(text.encode())
     assert '"title"' not in text and '"null"' not in text
     assert all("outputSchema" not in t for t in dumped)

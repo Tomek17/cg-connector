@@ -17,6 +17,12 @@ data class WorkoutProblem(
         PACE_OUT_OF_RANGE,
         HR_ZONE_OUT_OF_RANGE,
         HR_RANGE_INVALID,
+        POWER_RANGE_INVALID,
+        POWER_ZONE_OUT_OF_RANGE,
+        CADENCE_RANGE_INVALID,
+        TARGET_NOT_FOR_SPORT,
+        SWIM_DISTANCE_INVALID,
+        POOL_INVALID,
         REPEAT_TIMES_OUT_OF_RANGE,
         REPEAT_EMPTY,
         NO_EXERCISES,
@@ -49,7 +55,14 @@ object WorkoutValidator {
     const val MAX_DESCRIPTION = 500
     val MINUTES = 1..600
     private const val MAX_STEP_SECONDS = 6 * 3600
+    private const val MAX_BIKE_STEP_SECONDS = 12 * 3600
+    private const val MAX_SWIM_STEP_SECONDS = 4 * 3600
     private const val MAX_DISTANCE_KM = 100.0
+    private const val MAX_BIKE_DISTANCE_KM = 500.0
+    private const val MAX_SWIM_DISTANCE_M = 10_000
+    private val WATTS = 1..2000
+    private val POWER_ZONES = 1..7
+    private val RPM = 20..200
     private val PACE_RANGE = 2 * 60..20 * 60
     private val HR_ZONES = 1..5
     private val BPM_RANGE = 30..250
@@ -106,47 +119,86 @@ object WorkoutValidator {
         workout: RunningWorkout,
         problems: MutableList<WorkoutProblem>,
     ) {
+        if (workout.sport == WorkoutSport.SWIMMING && workout.poolM !in RunningWorkout.POOLS) {
+            problems += WorkoutProblem(WorkoutProblem.Code.POOL_INVALID)
+        }
         if (workout.items.isEmpty()) problems += WorkoutProblem(WorkoutProblem.Code.NO_STEPS)
         if (countSteps(workout.items) > MAX_STEPS) problems += WorkoutProblem(WorkoutProblem.Code.TOO_MANY_STEPS)
         workout.items.forEachIndexed { index, item ->
             val position = index + 1
             when (item) {
-                is RunStep -> validateStep(item, position, problems)
+                is RunStep -> validateStep(workout, item, position, problems)
                 is RepeatBlock -> {
                     if (item.times !in REPEAT_TIMES) {
                         problems += WorkoutProblem(WorkoutProblem.Code.REPEAT_TIMES_OUT_OF_RANGE, position)
                     }
                     if (item.steps.isEmpty()) problems += WorkoutProblem(WorkoutProblem.Code.REPEAT_EMPTY, position)
-                    item.steps.forEach { validateStep(it, position, problems) }
+                    item.steps.forEach { validateStep(workout, it, position, problems) }
                 }
             }
         }
     }
 
     private fun validateStep(
+        workout: RunningWorkout,
         step: RunStep,
         position: Int,
         problems: MutableList<WorkoutProblem>,
     ) {
+        val maxSeconds =
+            when (workout.sport) {
+                WorkoutSport.CYCLING -> MAX_BIKE_STEP_SECONDS
+                WorkoutSport.SWIMMING -> MAX_SWIM_STEP_SECONDS
+                else -> MAX_STEP_SECONDS
+            }
         val endProblem =
             when (val end = step.end) {
-                is StepEnd.Time -> WorkoutProblem.Code.DURATION_OUT_OF_RANGE.takeIf { end.seconds !in 1..MAX_STEP_SECONDS }
+                is StepEnd.Time -> WorkoutProblem.Code.DURATION_OUT_OF_RANGE.takeIf { end.seconds !in 1..maxSeconds }
                 is StepEnd.Distance ->
-                    WorkoutProblem.Code.DISTANCE_OUT_OF_RANGE.takeIf { !(end.km > 0.0 && end.km <= MAX_DISTANCE_KM) }
+                    when (workout.sport) {
+                        WorkoutSport.SWIMMING -> {
+                            val metres = Math.round(end.km * 1000).toInt()
+                            WorkoutProblem.Code.SWIM_DISTANCE_INVALID.takeIf {
+                                metres !in 1..MAX_SWIM_DISTANCE_M || metres % workout.poolM != 0
+                            }
+                        }
+                        WorkoutSport.CYCLING ->
+                            WorkoutProblem.Code.DISTANCE_OUT_OF_RANGE.takeIf { !(end.km > 0.0 && end.km <= MAX_BIKE_DISTANCE_KM) }
+                        else -> WorkoutProblem.Code.DISTANCE_OUT_OF_RANGE.takeIf { !(end.km > 0.0 && end.km <= MAX_DISTANCE_KM) }
+                    }
                 StepEnd.LapButton -> null
             }
+        val target = step.target
+        val allowed =
+            when (workout.sport) {
+                WorkoutSport.SWIMMING -> target == null
+                WorkoutSport.CYCLING -> target !is StepTarget.Pace
+                else -> target == null || target is StepTarget.Pace || target is StepTarget.HrZone || target is StepTarget.HrRange
+            }
         val targetProblem =
-            when (val target = step.target) {
-                null -> null
-                is StepTarget.Pace ->
+            when {
+                !allowed -> WorkoutProblem.Code.TARGET_NOT_FOR_SPORT
+                target == null -> null
+                target is StepTarget.Pace ->
                     WorkoutProblem.Code.PACE_OUT_OF_RANGE.takeIf {
                         target.fromSecPerKm !in PACE_RANGE || target.toSecPerKm !in PACE_RANGE
                     }
-                is StepTarget.HrZone -> WorkoutProblem.Code.HR_ZONE_OUT_OF_RANGE.takeIf { target.zone !in HR_ZONES }
-                is StepTarget.HrRange ->
+                target is StepTarget.HrZone -> WorkoutProblem.Code.HR_ZONE_OUT_OF_RANGE.takeIf { target.zone !in HR_ZONES }
+                target is StepTarget.HrRange ->
                     WorkoutProblem.Code.HR_RANGE_INVALID.takeIf {
                         target.fromBpm !in BPM_RANGE || target.toBpm !in BPM_RANGE || target.fromBpm >= target.toBpm
                     }
+                target is StepTarget.Power ->
+                    WorkoutProblem.Code.POWER_RANGE_INVALID.takeIf {
+                        target.fromW !in WATTS || target.toW !in WATTS || target.fromW >= target.toW
+                    }
+                target is StepTarget.PowerZone ->
+                    WorkoutProblem.Code.POWER_ZONE_OUT_OF_RANGE.takeIf { target.zone !in POWER_ZONES }
+                target is StepTarget.Cadence ->
+                    WorkoutProblem.Code.CADENCE_RANGE_INVALID.takeIf {
+                        target.fromRpm !in RPM || target.toRpm !in RPM || target.fromRpm >= target.toRpm
+                    }
+                else -> null
             }
         listOfNotNull(endProblem, targetProblem).forEach { problems += WorkoutProblem(it, position) }
     }

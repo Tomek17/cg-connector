@@ -63,6 +63,8 @@ fun ActivityType.iconRes(): Int =
         ActivityType.RUNNING -> R.drawable.ic_type_running
         ActivityType.STRENGTH -> R.drawable.ic_type_strength
         ActivityType.CLIMBING -> R.drawable.ic_type_climbing
+        ActivityType.CYCLING -> R.drawable.ic_type_cycling
+        ActivityType.SWIMMING -> R.drawable.ic_type_swimming
         ActivityType.OTHER -> R.drawable.ic_type_other
     }
 
@@ -73,6 +75,8 @@ fun WorkoutSport.activityType(): ActivityType =
         WorkoutSport.STRENGTH -> ActivityType.STRENGTH
         WorkoutSport.BOULDERING -> ActivityType.CLIMBING
         WorkoutSport.OTHER -> ActivityType.OTHER
+        WorkoutSport.CYCLING -> ActivityType.CYCLING
+        WorkoutSport.SWIMMING -> ActivityType.SWIMMING
     }
 
 /** Ikona typu treningu w kółku; opis pomija się, bo nazwa typu stoi obok w tekście. */
