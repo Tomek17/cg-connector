@@ -238,6 +238,9 @@
 
     <!-- Kolejka treningów -->
     <string name="queue_title">Zaplanowane treningi</string>
+    <string name="queue_this_week">Ten tydzień</string>
+    <string name="queue_back_to_this_week">Wróć do tego tygodnia</string>
+    <string name="queue_week_empty">Brak treningów w tym tygodniu. Strzałkami przejdziesz do innych tygodni.</string>
     <string name="queue_empty">Brak zaplanowanych treningów. Dodaj trening przyciskiem „Nowy trening”.</string>
     <string name="queue_watch_hint">Trening trafia do kalendarza Garmin Connect, a na zegarek po jego synchronizacji z aplikacją Garmin Connect na telefonie.</string>
     <string name="queue_status_pending">Oczekuje na wysłanie</string>
