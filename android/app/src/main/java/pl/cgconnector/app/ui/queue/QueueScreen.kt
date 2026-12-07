@@ -1,6 +1,7 @@
 package pl.cgconnector.app.ui.queue
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,6 +36,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.cgconnector.app.R
 import pl.cgconnector.app.domain.ActivityType
+import pl.cgconnector.app.domain.AppZone
+import pl.cgconnector.app.domain.WeekGrouping
 import pl.cgconnector.app.domain.workout.QueueStatus
 import pl.cgconnector.app.domain.workout.QueuedWorkout
 import pl.cgconnector.app.domain.workout.WorkoutSport
@@ -41,6 +47,7 @@ import pl.cgconnector.app.ui.components.activityType
 import pl.cgconnector.app.ui.components.StatusBadge
 import pl.cgconnector.app.ui.format.Formatters
 import pl.cgconnector.app.ui.theme.StatusTone
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 private val DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Formatters.POLISH)
@@ -90,6 +97,11 @@ fun QueueScreen(
         },
         floatingActionButton = floatingActionButton,
     ) { padding ->
+        // Plan pokazuje jeden tydzień (pon–ndz); strzałki przełączają tygodnie, środek wraca do bieżącego.
+        var weekOffset by rememberSaveable { mutableIntStateOf(0) }
+        val thisWeek = WeekGrouping.weekStart(LocalDate.now(AppZone.WARSAW))
+        val weekStart = thisWeek.plusWeeks(weekOffset.toLong())
+        val weekItems = state.items.filter { !it.date.isBefore(weekStart) && !it.date.isAfter(weekStart.plusDays(6)) }
         if (!state.isLoading && state.items.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.queue_empty))
@@ -103,7 +115,25 @@ fun QueueScreen(
                 item {
                     Text(stringResource(R.string.queue_watch_hint), style = MaterialTheme.typography.bodySmall)
                 }
-                items(state.items, key = { it.id }) { item ->
+                item(key = "week") {
+                    WeekSwitcher(
+                        weekStart = weekStart,
+                        isCurrent = weekOffset == 0,
+                        onPrevious = { weekOffset-- },
+                        onNext = { weekOffset++ },
+                        onToday = { weekOffset = 0 },
+                    )
+                }
+                if (weekItems.isEmpty()) {
+                    item(key = "week-empty") {
+                        Text(
+                            stringResource(R.string.queue_week_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(vertical = 24.dp),
+                        )
+                    }
+                }
+                items(weekItems.sortedBy { it.date }, key = { it.id }) { item ->
                     QueueRow(
                         item,
                         onDelete = { onDelete(item) },
@@ -126,6 +156,34 @@ fun QueueScreen(
         )
     }
 }
+
+@Composable
+private fun WeekSwitcher(
+    weekStart: LocalDate,
+    isCurrent: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onToday: () -> Unit,
+) {
+    val range = "${WEEK_DAY.format(weekStart)} – ${WEEK_DAY.format(weekStart.plusDays(6))}"
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = onPrevious) { Text("‹", style = MaterialTheme.typography.titleLarge) }
+        Column(
+            Modifier.weight(1f).clickable(enabled = !isCurrent, onClick = onToday),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                stringResource(if (isCurrent) R.string.queue_this_week else R.string.queue_back_to_this_week),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(range, style = MaterialTheme.typography.bodySmall)
+        }
+        TextButton(onClick = onNext) { Text("›", style = MaterialTheme.typography.titleLarge) }
+    }
+}
+
+private val WEEK_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Formatters.POLISH)
 
 @Composable
 private fun QueueRow(
