@@ -67,6 +67,15 @@ class ApiActivityRemoteDataSourceTest {
 
         override suspend fun deleteGoal(): GoalStateDto = error("unused")
 
+        override suspend fun hrZones(): HrZonesStateDto = error("unused")
+
+        override suspend fun refreshHrZones(): HrZonesStateDto = error("unused")
+
+        override suspend fun setHrZones(
+            sport: String,
+            body: HrZonesBodyDto,
+        ): HrZonesStateDto = error("unused")
+
         override suspend fun garminLoginKey(): LoginKeyDto = error("unused")
 
         override suspend fun garminLogin(body: GarminLoginRequestDto): GarminLoginResponseDto = error("unused")
