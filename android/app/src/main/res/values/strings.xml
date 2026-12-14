@@ -643,9 +643,9 @@ Serwer działa na laptopie Tomka. Gdy laptop jest wyłączony, aplikacja pokazuj
     <string name="hr_zones_sport_running">Bieg</string>
     <string name="hr_zones_sport_cycling">Rower</string>
     <string name="hr_zones_sport_swimming">Pływanie</string>
-    <string name="hr_zones_method_max">Garmin liczy je jako % tętna maksymalnego.</string>
-    <string name="hr_zones_method_reserve">Garmin liczy je jako % rezerwy tętna (tętno maks. minus spoczynkowe).</string>
-    <string name="hr_zones_method_lthr">Garmin liczy je jako % tętna progowego (próg mleczanowy).</string>
+    <string name="hr_zones_method_max">Garmin liczy je jako procent tętna maksymalnego.</string>
+    <string name="hr_zones_method_reserve">Garmin liczy je jako procent rezerwy tętna (tętno maks. minus spoczynkowe).</string>
+    <string name="hr_zones_method_lthr">Garmin liczy je jako procent tętna progowego (próg mleczanowy).</string>
     <string name="hr_zones_zone">Strefa %1$d</string>
     <string name="hr_zones_from">Od (bpm)</string>
     <string name="hr_zones_to">do %1$d</string>
