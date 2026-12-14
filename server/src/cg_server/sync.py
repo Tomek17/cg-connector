@@ -8,6 +8,7 @@ Rules (MASTER_PROMPT 3.1, docs/research/garmin.md section 5):
   backwards, newest first, down to 12 months. Everything between the two cursors is saved.
 - One transaction per activity (summary + details), and the cursors are saved after each
   chunk, so an interrupted sync (laptop sleep) resumes where it stopped.
+- The user's heart rate zone settings once per run (copy in `hr_zones`).
 - Details (laps, HR zones, strength sets) only for activities we do not have details for.
 - A pause before every request. HTTP 429 stops the sync at once, with no retries, and
   starts the 24 h pause for this user. Tokens are saved again after every session.
@@ -27,6 +28,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from cg_server import hr_zones
 from cg_server.config import Settings
 from cg_server.crypto import decrypt
 from cg_server.garmin import accounts
@@ -328,6 +330,20 @@ class _UserSync:
             details.typed_splits_json = scrub(typed) if typed is not None else {}
             self.session.commit()
 
+    def hr_zones(self) -> None:
+        """Copy of the user's Garmin heart rate zones (1 request per run). Other errors
+        than 429/login only skip it: the zones are not worth failing the sync for."""
+        try:
+            raw = self.paced(self.gateway.get_heart_rate_zones)
+        except (GarminRateLimited, GarminAuthError, RequestLimitReached):
+            raise
+        except Exception as e:
+            log.warning("hr zones skipped user_id=%s: %s", self.user.id, type(e).__name__)
+            return
+        if raw:
+            hr_zones.store(self.session, self.user.id, raw)
+            self.session.commit()
+
     def vo2max(self, start: date, end: date) -> None:
         data = self.paced(self.gateway.get_max_metrics_range, start.isoformat(), end.isoformat())
         entries = data if isinstance(data, list) else data.get("metrics", [])
@@ -436,6 +452,7 @@ def _sync_user_locked(
         paced(gateway.resume, decrypt(creds.encrypted_tokens, key))
         resumed = True
         job.forward(start, today, options.chunk_days, backfill)
+        job.hr_zones()
         backfill = run.backfill_date or backfill
         if backfill is not None:
             job.history(backfill, history_target, options.chunk_days)

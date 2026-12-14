@@ -805,6 +805,103 @@
         }
       }
     },
+    "/api/v1/hr-zones": {
+      "get": {
+        "summary": "Get Hr Zones",
+        "description": "Strefy tętna z Garmina (kopia z ostatniej synchronizacji lub zmiany).",
+        "operationId": "get_hr_zones_api_v1_hr_zones_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HrZonesState"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/hr-zones/refresh": {
+      "post": {
+        "summary": "Refresh Hr Zones",
+        "description": "Pobiera strefy tętna z Garmina teraz.",
+        "operationId": "refresh_hr_zones_api_v1_hr_zones_refresh_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HrZonesState"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/hr-zones/{sport}": {
+      "put": {
+        "summary": "Put Hr Zones",
+        "description": "Zmienia strefy tętna jednego sportu w Garmin Connect (zegarek dostaje je przy\nnastępnej synchronizacji z Garminem).",
+        "operationId": "put_hr_zones_api_v1_hr_zones__sport__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sport",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z_]{1,40}$",
+              "title": "Sport"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HrZonesBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HrZonesState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Złe wartości stref"
+          }
+        }
+      }
+    },
     "/api/v1/invite/redeem": {
       "post": {
         "summary": "Redeem",
@@ -2293,6 +2390,91 @@
         ],
         "title": "HrZoneTarget",
         "description": "One of the heart rate zones configured on the watch."
+      },
+      "HrZonesBody": {
+        "properties": {
+          "floors": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 5,
+            "title": "Floors"
+          },
+          "max_hr": {
+            "type": "integer",
+            "title": "Max Hr"
+          }
+        },
+        "type": "object",
+        "required": [
+          "floors",
+          "max_hr"
+        ],
+        "title": "HrZonesBody"
+      },
+      "HrZonesState": {
+        "properties": {
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneSetOut"
+            },
+            "type": "array",
+            "title": "Zones"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetched At"
+          },
+          "done": {
+            "type": "boolean",
+            "title": "Done",
+            "default": true
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "retry_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry At"
+          },
+          "mismatch": {
+            "type": "boolean",
+            "title": "Mismatch",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "zones",
+          "fetched_at"
+        ],
+        "title": "HrZonesState"
       },
       "InviteIn": {
         "properties": {
@@ -3865,6 +4047,71 @@
           "definition"
         ],
         "title": "WorkoutOut"
+      },
+      "ZoneSetOut": {
+        "properties": {
+          "sport": {
+            "type": "string",
+            "title": "Sport",
+            "description": "Klucz Garmina: DEFAULT (wszystkie sporty), RUNNING, ..."
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method",
+            "description": "HR_MAX | HR_RESERVE | LACTATE_THRESHOLD"
+          },
+          "max_hr": {
+            "type": "integer",
+            "title": "Max Hr"
+          },
+          "resting_hr": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resting Hr"
+          },
+          "lthr": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lthr"
+          },
+          "floors": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Floors",
+            "description": "Dolna granica stref 1-5 (bpm); strefa 5 do max_hr"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sport",
+          "method",
+          "max_hr",
+          "resting_hr",
+          "lthr",
+          "floors"
+        ],
+        "title": "ZoneSetOut"
       }
     },
     "securitySchemes": {

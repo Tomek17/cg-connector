@@ -14,6 +14,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -47,6 +48,7 @@ import pl.cgconnector.app.ui.status.StatusSectionRoute
 @Composable
 fun SettingsRoute(
     onSaved: () -> Unit,
+    onOpenHrZones: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -69,6 +71,7 @@ fun SettingsRoute(
         onServerUrlChange = viewModel::onServerUrlChange,
         onTokenChange = viewModel::onTokenChange,
         onSave = viewModel::save,
+        onOpenHrZones = onOpenHrZones,
         statusSection = { StatusSectionRoute() },
         inviteSection = { InviteSectionRoute(urlErrorText = { urlErrorText(it) }) },
         accountSection = { AccountSectionRoute(serverUrl = state.serverUrl) },
@@ -85,6 +88,7 @@ fun SettingsScreen(
     onServerUrlChange: (String) -> Unit,
     onTokenChange: (String) -> Unit,
     onSave: () -> Unit,
+    onOpenHrZones: () -> Unit = {},
     statusSection: @Composable () -> Unit = {},
     inviteSection: @Composable () -> Unit = {},
     accountSection: @Composable () -> Unit = {},
@@ -193,6 +197,15 @@ fun SettingsScreen(
             if (state.hasSavedToken) {
                 HorizontalDivider()
                 statusSection()
+                HorizontalDivider()
+                OutlinedButton(onClick = onOpenHrZones, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.hr_zones_open))
+                }
+                Text(
+                    stringResource(R.string.hr_zones_open_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 HorizontalDivider()
                 accountSection()
                 personInviteSection()

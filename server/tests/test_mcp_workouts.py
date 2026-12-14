@@ -205,15 +205,17 @@ async def test_workout_tools_have_safety_annotations(app: FastAPI, codes: dict[s
         "get_vo2max_trend",
         "get_training_summary",
         "list_scheduled_workouts",
+        "get_hr_zones",
     ):
         assert tools[name] is not None and tools[name].read_only_hint is True, name
-    # Only the delete tool may remove anything in Garmin Connect (MASTER_PROMPT 7.11).
+    # Only the delete tool may remove anything in Garmin Connect (MASTER_PROMPT 7.11);
+    # set_hr_zones overwrites the zone settings, so Claude confirms it first too.
     destructive = {
         n
         for n, a in tools.items()
         if a is None or (not a.read_only_hint and a.destructive_hint is not False)
     }
-    assert destructive == {"delete_scheduled_workout"}
+    assert destructive == {"delete_scheduled_workout", "set_hr_zones"}
     assert tools["delete_scheduled_workout"].destructive_hint is True
 
 

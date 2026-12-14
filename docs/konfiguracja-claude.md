@@ -102,6 +102,8 @@ Claude sam wybiera narzędzie na podstawie pytania. Nie musisz znać nazw. Daty 
 | `sync_now` | Pobiera nowe dane z Garmina od razu (normalnie o 8:00, 17:00 i 21:00), np. zaraz po treningu. Odmawia, gdy synchronizacja była w ostatniej godzinie, właśnie trwa albo Garmin wymaga logowania. |
 | `get_vo2max_trend` | Trend VO2max z biegu: ostatnia wartość, zmiana, min/max, punkty. Domyślnie ostatnie 180 dni. |
 | `get_training_summary` | Sumy tygodniowe (pon–niedz) albo miesięczne per typ aktywności: liczba, km, czas, przewyższenie, tempo biegu. Domyślnie 8 tygodni albo 6 miesięcy. |
+| `get_hr_zones` | Twoje strefy tętna z Garmin Connect (ogólne i np. dla biegu): dolne granice stref 1–5 i tętno maksymalne. |
+| `set_hr_zones` | Zmienia strefy tętna jednego sportu w Garmin Connect (np. po teście progu). Claude najpierw pyta o potwierdzenie. Zegarek dostaje nowe strefy przy najbliższej synchronizacji z Garmin Connect. |
 
 ### Treningi na zegarek
 

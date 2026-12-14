@@ -149,6 +149,16 @@ class GarminGateway(Protocol):
         """Calendar entries between two days (YYYY-MM-DD)."""
         ...
 
+    def get_heart_rate_zones(self) -> list[dict[str, Any]]:
+        """Heart rate zones per sport (`heartRateZones/v2`): `sport`, `trainingMethod`,
+        `maxHeartRateUsed`, `restingHeartRateUsed`, `lactateThresholdHeartRateUsed`,
+        `zone1Floor` ... `zone5Floor` (bpm)."""
+        ...
+
+    def update_heart_rate_zones(self, zones: list[dict[str, Any]]) -> None:
+        """Write the given per-sport zone objects (as read, with changed fields)."""
+        ...
+
 
 SCHEDULE_ID_FIELDS = ("workoutScheduleId", "scheduleId", "id")
 
@@ -327,3 +337,14 @@ class RealGarminGateway:
         if isinstance(result, list) and result:
             _log_keys_once("workoutScheduleByPeriod entry", result[0])
         return [r for r in result if isinstance(r, dict)] if isinstance(result, list) else []
+
+    def get_heart_rate_zones(self) -> list[dict[str, Any]]:
+        with _translate_errors():
+            result = self._session().get_heart_rate_zones_v2()
+        if isinstance(result, list) and result:
+            _log_keys_once("heartRateZones/v2 entry", result[0])
+        return [r for r in result if isinstance(r, dict)] if isinstance(result, list) else []
+
+    def update_heart_rate_zones(self, zones: list[dict[str, Any]]) -> None:
+        with _translate_errors():
+            self._session().update_heart_rate_zones(zones)
