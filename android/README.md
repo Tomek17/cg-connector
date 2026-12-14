@@ -29,6 +29,7 @@ Aplikacja Android CG-connector (Kotlin, Jetpack Compose Material 3). Stan: **M2,
 - **Nawigacja:** dolny pasek Treningi / VO2max / Status / Ustawienia. Kliknięcie treningu otwiera szczegóły.
 - **Szczegóły treningu:** podsumowanie, okrążenia z tempem min/km, strefy tętna i serie siłowe.
   Szczegóły pobierają się z `GET /activities/{id}` przy pierwszym otwarciu i zostają w Room.
+- **Strefy tętna** (Ustawienia → Strefy tętna): podgląd i zmiana zakresów stref (ogólne i per sport) w Garmin Connect przez serwer; zegarek dostaje je przy synchronizacji z Garmin Connect.
   Offline ekran pokazuje to, co jest w bazie, i komunikat. Przycisk „Odśwież” pobiera je ponownie.
 - **VO2max:** aktualna wartość, zmiana w ostatnich 90 dniach i wykres trendu rysowany w `Canvas`,
   bez zewnętrznej biblioteki.

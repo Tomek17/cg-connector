@@ -29,6 +29,7 @@ import pl.cgconnector.app.StartScreen
 import pl.cgconnector.app.ui.activities.ActivitiesRoute
 import pl.cgconnector.app.ui.detail.ActivityDetailRoute
 import pl.cgconnector.app.ui.goal.GoalEditorRoute
+import pl.cgconnector.app.ui.hrzones.HrZonesRoute
 import pl.cgconnector.app.ui.plan.PlanWorkoutRoute
 import pl.cgconnector.app.ui.progress.ProgressCategoryRoute
 import pl.cgconnector.app.ui.progress.ProgressRoute
@@ -69,6 +70,9 @@ data object TodayDestination
 
 @Serializable
 data object GoalEditorDestination
+
+@Serializable
+data object HrZonesDestination
 
 @Serializable
 data object QueueDestination
@@ -192,8 +196,10 @@ fun CgNavHost(start: StartScreen) {
                             launchSingleTop = true
                         }
                     },
+                    onOpenHrZones = { navController.navigate(HrZonesDestination) },
                 )
             }
+            composable<HrZonesDestination> { HrZonesRoute(onBack = { navController.popBackStack() }) }
             composable<ActivitiesDestination> {
                 ActivitiesRoute(
                     onOpenSettings = { navController.navigateToTab(SettingsDestination) },

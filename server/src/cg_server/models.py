@@ -358,3 +358,16 @@ class Goal(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
+
+
+class HrZonesCache(Base):
+    """The user's heart rate zones as Garmin Connect has them (one list of per-sport
+    objects from `biometric-service/heartRateZones/v2`), refreshed by every sync and after
+    every change from the app or Claude. Garmin is the source of truth; this is a copy."""
+
+    __tablename__ = "hr_zones"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    zones_json: Mapped[Any] = mapped_column(JSON)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

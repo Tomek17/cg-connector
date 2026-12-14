@@ -16,12 +16,14 @@ from starlette.routing import Route
 
 from cg_server import __version__
 from cg_server.api import router as api_router
+from cg_server.api_hr_zones import router as hr_zones_router
 from cg_server.api_onboarding import router as onboarding_router
 from cg_server.api_workouts import router as workouts_router
 from cg_server.app_login import AppLogins
 from cg_server.config import Settings, get_settings
 from cg_server.db import open_db
 from cg_server.garmin.gateway import RealGarminGateway
+from cg_server.hr_zones import HrZonesService
 from cg_server.join_page import join_router
 from cg_server.login_page import login_router
 from cg_server.manual_sync import ManualSync
@@ -75,7 +77,8 @@ def create_app(
     # Sends scheduled workouts right after they are added (scheduler: every 15 min).
     outbox = OutboxRunner(sessions, settings, gateway_factory)
     manual = ManualSync(sessions, settings, gateway_factory)
-    mcp = build_mcp(settings, sessions, provider, outbox, manual)
+    zones = HrZonesService(settings, gateway_factory)
+    mcp = build_mcp(settings, sessions, provider, outbox, manual, zones)
     mcp_app = mcp.streamable_http_app(
         streamable_http_path="/mcp",
         stateless_http=True,
@@ -107,6 +110,7 @@ def create_app(
     app.state.sessions = sessions
     app.state.outbox = outbox
     app.state.manual_sync = manual
+    app.state.hr_zones = zones
     app.state.tz = ZoneInfo(settings.timezone)
     app.state.settings = settings
     app.state.gateway_factory = gateway_factory
@@ -123,6 +127,7 @@ def create_app(
 
     app.include_router(api_router)
     app.include_router(workouts_router)
+    app.include_router(hr_zones_router)
     app.include_router(onboarding_router)
     app.include_router(login_router(provider))
     app.include_router(join_router(settings))

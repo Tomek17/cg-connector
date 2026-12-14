@@ -107,6 +107,21 @@ interface CgApi {
     @DELETE("api/v1/goal")
     suspend fun deleteGoal(): GoalStateDto
 
+    /** Strefy tętna: kopia z ostatniej synchronizacji (bez zapytania do Garmina). */
+    @GET("api/v1/hr-zones")
+    suspend fun hrZones(): HrZonesStateDto
+
+    /** Pobiera strefy z Garmina teraz (kilka sekund). */
+    @POST("api/v1/hr-zones/refresh")
+    suspend fun refreshHrZones(): HrZonesStateDto
+
+    /** Zmienia strefy jednego sportu w Garmin Connect (kilka sekund); 422 = złe wartości. */
+    @PUT("api/v1/hr-zones/{sport}")
+    suspend fun setHrZones(
+        @Path("sport") sport: String,
+        @Body body: HrZonesBodyDto,
+    ): HrZonesStateDto
+
     /** Klucz publiczny serwera do zaszyfrowania hasła Garmina. */
     @GET("api/v1/garmin/login-key")
     suspend fun garminLoginKey(): LoginKeyDto

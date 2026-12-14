@@ -19,7 +19,7 @@ from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, sessionmaker
 
-from cg_server import goals, manual_sync, mcp_read, queries
+from cg_server import goals, hr_zones, manual_sync, mcp_read, queries
 from cg_server.config import Settings
 from cg_server.manual_sync import ManualSync
 from cg_server.mcp_workouts import READ_ONLY, register_workout_tools
@@ -34,6 +34,11 @@ TAG = ToolAnnotations(destructive_hint=False, idempotent_hint=True, open_world_h
 TAG_LIST = "; ".join(
     f"{kind.value}: {', '.join(t for t, k in TAGS.items() if k == kind)}"
     for kind in dict.fromkeys(TAGS.values())
+)
+
+# Changes a setting in Garmin Connect (overwrites the previous zones).
+GARMIN_SETTING = ToolAnnotations(
+    read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=True
 )
 
 # Talks to Garmin (open world) but only reads from it; repeating it is harmless.
@@ -96,6 +101,7 @@ def build_mcp(
     provider: CgOAuthProvider,
     outbox: OutboxRunner | None = None,
     manual: ManualSync | None = None,
+    zones: hr_zones.HrZonesService | None = None,
 ) -> MCPServer:
     mcp = MCPServer(
         "CG-connector",
@@ -283,6 +289,70 @@ def build_mcp(
                 tz=tz,
             )
         )
+
+    def zones_result(outcome: hr_zones.Outcome) -> CallToolResult:
+        data: dict[str, Any] = {
+            "zones": [
+                mcp_read.compact(
+                    {
+                        "sport": z.sport,
+                        "method": z.method,
+                        "max": z.max_hr,
+                        "rest": z.resting_hr,
+                        "lthr": z.lthr,
+                        "floors": list(z.floors),
+                    }
+                )
+                for z in outcome.zones
+            ],
+            "as_of": outcome.fetched_at.astimezone(tz).strftime("%Y-%m-%d %H:%M")
+            if outcome.fetched_at
+            else None,
+        }
+        if outcome.refusal is not None:
+            data["done"] = False
+            data["reason"] = outcome.refusal.value
+        if outcome.mismatch:
+            data["warning"] = "Garmin kept other values than sent; zones show what it has now."
+        return _result(mcp_read.compact(data))
+
+    @mcp.tool(annotations=READ_ONLY)
+    def get_hr_zones() -> CallToolResult:
+        """The user's heart rate zones from Garmin Connect, per sport (DEFAULT = all
+        sports): floors = lower bound of zones 1-5 in bpm, zone 5 ends at max. Copy from
+        the last sync."""
+        with sessions() as session:
+            user = current_user(session)
+            found, fetched_at = hr_zones.current(session, user.id)
+        return zones_result(hr_zones.Outcome(found, fetched_at))
+
+    @mcp.tool(annotations=GARMIN_SETTING)
+    async def set_hr_zones(
+        sport: Annotated[str, Field(description="Sport key from get_hr_zones, e.g. RUNNING.")],
+        floors: Annotated[list[int], Field(description="Lower bound of zones 1-5 in bpm, rising.")],
+        max_hr: Annotated[int, Field(description="Max heart rate (top of zone 5), bpm.")],
+    ) -> CallToolResult:
+        """Change one sport's heart rate zones in Garmin Connect (the watch gets them at its
+        next Garmin sync). Confirm the values with the user first. Answers with the zones
+        Garmin has afterwards."""
+        try:
+            hr_zones.validate(floors, max_hr)
+        except hr_zones.HrZonesError as e:
+            raise ToolError(str(e)) from None
+        if zones is None:
+            raise ToolError("Not available.")
+
+        with sessions() as session:
+            user_id = current_user(session).id
+
+        def change() -> hr_zones.Outcome:
+            with sessions() as session:
+                user = session.get(User, user_id)
+                if user is None:
+                    raise ToolError("Unknown user")
+                return zones.update(session, user, sport, floors, max_hr)
+
+        return zones_result(await anyio.to_thread.run_sync(change))
 
     register_workout_tools(mcp, settings, sessions, current_user, outbox)
     return mcp

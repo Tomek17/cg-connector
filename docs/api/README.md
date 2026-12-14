@@ -103,6 +103,20 @@ liście). `last_error` to `<kod>: <opis po angielsku>`, kody: `send_failed`, `de
 Po usunięciu ostatniego wpisu danego treningu serwer usuwa też trening „CG …” z biblioteki Garmina
 (tylko obiekty utworzone przez CG-connector).
 
+### Strefy tętna (`/hr-zones`)
+
+Strefy żyją w Garmin Connect (stamtąd bierze je zegarek). Serwer trzyma kopię (`hr_zones`), odświeżaną przy każdym syncu i po każdej zmianie.
+
+| Endpoint | Co robi |
+|---|---|
+| `GET /hr-zones` | kopia z ostatniego syncu/zmiany, bez zapytania do Garmina |
+| `POST /hr-zones/refresh` | pobiera strefy z Garmina teraz (gdy kopia ma < 1 min, zwraca kopię) |
+| `PUT /hr-zones/{sport}` `{floors: [5 × bpm], max_hr}` | zmienia strefy jednego sportu w Garmin Connect; 422 przy złych wartościach |
+
+Odpowiedź (zawsze HTTP 200 poza 401/422): `zones` = lista `{sport, method, max_hr, resting_hr, lthr, floors}` (`DEFAULT` = wszystkie sporty, potem np. `RUNNING`, `CYCLING`; `floors` = dolne granice stref 1–5, strefa 5 kończy się na `max_hr`), `fetched_at`, `done`, `reason` (`no_garmin`, `needs_login`, `rate_limited` + `retry_at`, `busy` = trwa sync, `unknown_sport`, `failed`) i `mismatch` (Garmin zapisał inne wartości niż wysłane; `zones` pokazuje stan z Garmina).
+
+Zmiana trwa kilka sekund: pod blokadą syncu serwer wznawia sesję Garmina, czyta strefy, podmienia w obiekcie danego sportu `zone1Floor`…`zone5Floor` i `maxHeartRateUsed` (reszta pól, np. `trainingMethod`, bez zmian), wysyła `PUT /biometric-service/heartRateZones/` i czyta strefy ponownie. Wartości: liczby całkowite 30–250 bpm, rosnące, `max_hr` powyżej dolnej granicy strefy 5.
+
 ### Konfiguracja z aplikacji (zaproszenie, Garmin, Claude)
 
 Osoba konfiguruje wszystko sama w aplikacji; Tomek tylko wysyła kod zaproszenia (`cg-server invite --name <nazwa>`).
@@ -153,6 +167,8 @@ Garmina, odpowiedź ma krótkie pole `note`.
 | `schedule_workout` | `workout_id`, `date` | próba wysyłki od razu; zwraca `status`, `error?`, `note` |
 | `list_scheduled_workouts` | `from_date?`, `to_date?` | od dziś, 30 dni; maks. 366 dni |
 | `delete_scheduled_workout` | `scheduled_id` | tylko treningi CG-connector, na wyraźne polecenie |
+| `get_hr_zones` | | kopia stref z ostatniego syncu: `sport`, `method`, `max`, `rest`, `lthr`, `floors` |
+| `set_hr_zones` | `sport`, `floors` (5 × bpm), `max_hr` | zmienia strefy w Garmin Connect; `destructive_hint`, więc Claude najpierw potwierdza |
 
 Daty jak w REST: 2000-01-01 … dziś + 1 rok, inaczej czytelny błąd narzędzia.
 Argumenty nazywają się `from_date`/`to_date`, bo `from` jest słowem kluczowym Pythona.

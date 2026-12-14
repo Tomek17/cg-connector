@@ -76,6 +76,28 @@ def default_activities(today: date) -> list[dict[str, Any]]:
     ]
 
 
+def default_hr_zones() -> list[dict[str, Any]]:
+    """Synthetic zones in the v2 shape: a default set and a running one."""
+
+    def zone_set(sport: str, floors: tuple[int, ...], max_hr: int) -> dict[str, Any]:
+        entry: dict[str, Any] = {
+            "sport": sport,
+            "trainingMethod": "HR_MAX",
+            "restingHeartRateUsed": 50,
+            "lactateThresholdHeartRateUsed": 170,
+            "maxHeartRateUsed": max_hr,
+            "restingHrAutoUpdateUsed": False,
+            "changeState": "UNCHANGED",
+        }
+        entry.update({f"zone{i}Floor": f for i, f in enumerate(floors, start=1)})
+        return entry
+
+    return [
+        zone_set("DEFAULT", (95, 114, 133, 152, 171), 190),
+        zone_set("RUNNING", (98, 117, 136, 155, 174), 193),
+    ]
+
+
 class FakeGarminGateway:
     """Never touches the network.
 
@@ -121,6 +143,10 @@ class FakeGarminGateway:
         self._next_id = 9000
         # Simulate Garmin answers without the (unverified) schedule id fields.
         self.schedule_answer_has_id = True
+        # Garmin heart rate zones (biometric-service/heartRateZones/v2), per sport.
+        self.hr_zones: list[dict[str, Any]] = default_hr_zones()
+        # Simulate Garmin keeping other values than sent (e.g. recomputed from a method).
+        self.hr_zones_ignore_updates = False
         self.calendar_entries_have_id = True
 
     def _call(self, name: str, *args: Any) -> None:
@@ -316,3 +342,19 @@ class FakeGarminGateway:
             for entry in entries:
                 del entry["workoutScheduleId"]
         return entries
+
+    def get_heart_rate_zones(self) -> list[dict[str, Any]]:
+        self._call("get_heart_rate_zones")
+        self._require_session()
+        return [dict(z) for z in self.hr_zones]
+
+    def update_heart_rate_zones(self, zones: list[dict[str, Any]]) -> None:
+        self._call("update_heart_rate_zones", zones)
+        self._require_session()
+        if self.hr_zones_ignore_updates:
+            return
+        for new in zones:
+            self.hr_zones = [
+                {**dict(new), "changeState": "UNCHANGED"} if z["sport"] == new["sport"] else z
+                for z in self.hr_zones
+            ]
