@@ -162,7 +162,8 @@ fun rememberLeaveGuard(
 ): () -> Unit {
     var confirm by rememberSaveable { mutableStateOf(false) }
     val request = { if (hasChanges()) confirm = true else onLeave() }
-    BackHandler(onBack = request)
+    // Bez zmian gest „wstecz” zostaje systemowi: ekran zjeżdża za palcem (predictive back).
+    BackHandler(enabled = hasChanges(), onBack = request)
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
