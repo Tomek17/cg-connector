@@ -113,14 +113,43 @@ class OfflineFirstActivityRepositoryTest {
         }
 
     @Test
-    fun nextRefresh_startsThreeDaysBeforeNewestLocalActivity() =
+    fun nextRefresh_addsOlderHistoryFetchedLaterByServer() =
+        runTest {
+            val recent = dto(1, "running", "2026-11-10T07:30:00+01:00")
+            remote.items = listOf(recent)
+            repository.refresh()
+
+            remote.items = listOf(recent, dto(2, "running", "2026-03-10T07:30:00+01:00"))
+            repository.refresh()
+
+            assertThat(remote.requests.last().first).isEqualTo(LocalDate.of(2025, 11, 18))
+            assertThat(repository.observeActivities(null).first().map { it.id }).containsExactly(1L, 2L).inOrder()
+        }
+
+    @Test
+    fun refresh_removesActivitiesDeletedOnServerButKeepsOlderThanAYear() =
+        runTest {
+            val kept = dto(1, "running", "2026-11-10T07:30:00+01:00")
+            remote.items =
+                listOf(kept, dto(2, "running", "2026-11-11T07:30:00+01:00"), dto(3, "running", "2025-10-01T07:30:00+02:00"))
+            repository.refresh()
+
+            remote.items = listOf(kept)
+            repository.refresh()
+
+            assertThat(repository.observeActivities(null).first().map { it.id }).containsExactly(1L, 3L).inOrder()
+        }
+
+    @Test
+    fun emptyAnswer_doesNotRemoveLocalActivities() =
         runTest {
             remote.items = listOf(dto(1, "running", "2026-11-10T07:30:00+01:00"))
             repository.refresh()
 
+            remote.items = emptyList()
             repository.refresh()
 
-            assertThat(remote.requests.last().first).isEqualTo(LocalDate.of(2026, 11, 7))
+            assertThat(repository.observeActivities(null).first()).hasSize(1)
         }
 
     @Test
@@ -172,7 +201,7 @@ class OfflineFirstActivityRepositoryTest {
         }
 
     @Test
-    fun nextRefresh_fetchesVo2MaxFromThreeDaysBeforeNewestLocalPoint() =
+    fun everyRefresh_fetchesWholeYearOfVo2Max() =
         runTest {
             remote.vo2max = listOf(Vo2MaxPointDto("2026-11-10", 51.5, "running"))
             repository.refresh()
@@ -180,7 +209,7 @@ class OfflineFirstActivityRepositoryTest {
             repository.refresh()
 
             assertThat(remote.vo2Requests.first().first).isEqualTo(LocalDate.of(2025, 11, 18))
-            assertThat(remote.vo2Requests.last().first).isEqualTo(LocalDate.of(2026, 11, 7))
+            assertThat(remote.vo2Requests.last().first).isEqualTo(LocalDate.of(2025, 11, 18))
         }
 
     @Test

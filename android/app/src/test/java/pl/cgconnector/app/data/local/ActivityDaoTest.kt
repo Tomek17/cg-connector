@@ -79,10 +79,8 @@ class ActivityDaoTest {
         }
 
     @Test
-    fun latestStartTime_isNullForEmptyDbAndMaxOtherwise() =
+    fun idsSince_returnsActivitiesFromThatMoment() =
         runTest {
-            assertThat(dao.latestStartTime()).isNull()
-
             dao.upsertAll(
                 listOf(
                     entity(1, ActivityType.RUNNING, "2026-11-01T07:00:00Z"),
@@ -90,7 +88,8 @@ class ActivityDaoTest {
                 ),
             )
 
-            assertThat(dao.latestStartTime()).isEqualTo(Instant.parse("2026-11-05T18:30:00Z"))
+            assertThat(dao.idsSince(Instant.parse("2026-11-05T18:30:00Z"))).containsExactly(2L)
+            assertThat(dao.idsSince(Instant.parse("2026-11-01T00:00:00Z"))).containsExactly(1L, 2L)
         }
 
     @Test

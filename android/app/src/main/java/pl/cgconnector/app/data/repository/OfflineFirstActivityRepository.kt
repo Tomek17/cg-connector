@@ -79,14 +79,13 @@ class OfflineFirstActivityRepository
 
         private suspend fun refreshAll(): RefreshResult {
             val today = LocalDate.now(clock.withZone(ZONE))
-            val latest = dao.latestStartTime()?.atZone(ZONE)?.toLocalDate()
-            // Zakładka kilku dni, bo aktywności na serwerze mogą zostać poprawione po fakcie.
-            val from = latest?.minusDays(OVERLAP_DAYS) ?: today.minusDays(INITIAL_HISTORY_DAYS)
+            // Zawsze cały rok: serwer dociąga starszą historię partiami, a treningi bywają poprawiane i usuwane.
+            val from = today.minusDays(HISTORY_DAYS)
             val items = remote.fetchActivities(from = from, to = today)
             dao.upsertAll(items.map { it.toEntity() })
+            removeDeleted(from, items.mapTo(HashSet()) { it.id })
 
-            val vo2From = statsDao.latestVo2MaxDate()?.minusDays(OVERLAP_DAYS) ?: today.minusDays(INITIAL_HISTORY_DAYS)
-            statsDao.upsertVo2Max(remote.fetchVo2Max(from = vo2From, to = today).map { it.toEntity() })
+            statsDao.upsertVo2Max(remote.fetchVo2Max(from = from, to = today).map { it.toEntity() })
 
             val me = remote.fetchMe()
             statsDao.updateSyncStatus { me.applyTo(it) }
@@ -94,6 +93,20 @@ class OfflineFirstActivityRepository
             val summary = remote.fetchWeeklySummary()
             statsDao.replaceSummaries(summary.period, summary.toEntities())
             return RefreshResult.Success(items.size)
+        }
+
+        /**
+         * Treningi z pobranego okresu, których serwer już nie ma. Pusta odpowiedź niczego nie usuwa
+         * (np. świeżo postawiony serwer), a pierwszy dzień okresu pomijamy ze względu na strefy czasowe.
+         */
+        private suspend fun removeDeleted(
+            from: LocalDate,
+            serverIds: Set<Long>,
+        ) {
+            if (serverIds.isEmpty()) return
+            val since = from.plusDays(1).atStartOfDay(ZONE).toInstant()
+            val deleted = dao.idsSince(since).filterNot { it in serverIds }
+            if (deleted.isNotEmpty()) detailDao.deleteActivities(deleted)
         }
 
         private suspend fun runCatchingRefresh(block: suspend () -> RefreshResult): RefreshResult =
@@ -107,8 +120,7 @@ class OfflineFirstActivityRepository
 
         companion object {
             private val ZONE: ZoneId = ZoneId.of("Europe/Warsaw")
-            private const val OVERLAP_DAYS = 3L
-            private const val INITIAL_HISTORY_DAYS = 365L
+            private const val HISTORY_DAYS = 365L
 
             /** Odróżnia brak serwera (normalny stan, ponawiamy) od błędów, których ponawianie nie naprawi. */
             fun classify(e: Exception): RefreshResult =

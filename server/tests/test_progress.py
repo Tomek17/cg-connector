@@ -260,3 +260,29 @@ def test_strength_exercises_follow_workout_order(
         session.commit()
     names = [e["exercise"] for e in get(client, token, "/api/v1/progress/all_strength")["strength"]]
     assert names == ["BARBELL_BENCH_PRESS", "BARBELL_BACK_SQUAT", "BARBELL_ROW"]
+
+
+@pytest.mark.parametrize(
+    ("type_key", "distance", "pace"),
+    [
+        # Laps add up to 5.2 km; on a treadmill they are scaled to the corrected distance.
+        ("treadmill_running", 4160.0, 245 / 0.8),
+        ("treadmill_running", 5200.0, 245.0),
+        ("treadmill_running", None, 245.0),
+        ("running", 4160.0, 245.0),
+    ],
+)
+def test_treadmill_pace_follows_the_corrected_distance(
+    settings: Settings, type_key: str, distance: float | None, pace: float
+) -> None:
+    with open_db(settings)() as session:
+        user = add_user(session, "anna")
+        run = add_activity(
+            session, user, 1, datetime(2026, 11, 3, 18), type_key=type_key, distance_m=distance
+        )
+        run.details = ActivityDetails(
+            user_id=user.id, laps_json=interval_laps(), fetch_failed=False
+        )
+        point = run_point(run)
+    assert point.work_laps == 2
+    assert point.pace_s_per_km == pytest.approx(pace)

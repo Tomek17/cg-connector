@@ -37,6 +37,24 @@ abstract class ActivityDetailDao {
         upsertDetails(bundle.details)
     }
 
+    /** Usuwa treningi razem ze szczegółami (usunięte w Garminie). */
+    @Transaction
+    open suspend fun deleteActivities(ids: Collection<Long>) {
+        ids.forEach { id ->
+            deleteLaps(id)
+            deleteHrZones(id)
+            deleteExerciseSets(id)
+            deleteDetails(id)
+            deleteActivity(id)
+        }
+    }
+
+    @Query("DELETE FROM activities WHERE id = :id")
+    protected abstract suspend fun deleteActivity(id: Long)
+
+    @Query("DELETE FROM activity_details WHERE activity_id = :id")
+    protected abstract suspend fun deleteDetails(id: Long)
+
     @Upsert
     protected abstract suspend fun upsertActivity(activity: ActivityEntity)
 

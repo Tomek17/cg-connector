@@ -443,7 +443,7 @@
     <string name="progress_series_distance">Dystans</string>
     <string name="progress_series_top">Top</string>
     <string name="progress_series_attempts">Próby</string>
-    <string name="progress_work_laps_note">Tempo, tętno i kadencja liczone tylko z odcinków roboczych (bez rozgrzewki, schłodzenia i przerw), gdy zegarek je oznaczył.</string>
+    <string name="progress_work_laps_note">Tempo, tętno i kadencja liczone tylko z odcinków roboczych (bez rozgrzewki, schłodzenia i przerw), gdy zegarek je oznaczył. Na bieżni tempo jest przeliczone na dystans zapisany w Garminie.</string>
     <string name="progress_sessions">Sesje</string>
     <string name="progress_run_row">%1$s km · %2$s/km · %3$s bpm</string>
     <string name="progress_work_laps">%1$d odc. roboczych</string>

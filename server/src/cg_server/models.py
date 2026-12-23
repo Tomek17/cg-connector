@@ -218,7 +218,7 @@ class Activity(Base):
 
 
 class ActivityDetails(Base):
-    """Laps/splits, HR time in zones and strength sets; fetched once, for new activities only."""
+    """Laps/splits, HR time in zones and strength sets (when they are refetched: `sync.py`)."""
 
     __tablename__ = "activity_details"
 
@@ -231,7 +231,7 @@ class ActivityDetails(Base):
     exercise_sets_json: Mapped[Any] = mapped_column(JSON, nullable=True)
     # Climbing only: one split per boulder/route and rest; None = not fetched yet.
     typed_splits_json: Mapped[Any] = mapped_column(JSON(none_as_null=True), nullable=True)
-    # Garmin returned an error (e.g. 404) for this activity's details; not retried.
+    # Garmin returned an error (e.g. 404) for this activity's details; retried rarely.
     fetch_failed: Mapped[bool] = mapped_column(default=False)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

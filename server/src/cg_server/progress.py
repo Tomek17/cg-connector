@@ -2,7 +2,9 @@
 
 Running: pace, average HR and cadence from the work laps only (Garmin lap intensity
 other than warm-up, cool-down, recovery and rest; a run without such laps counts whole),
-plus the whole distance. Strength: every active set of every exercise as one point.
+plus the whole distance. On a treadmill the lap distances are the watch's own estimate and
+are scaled to the activity's distance (calibrated or corrected by the user). Strength:
+every active set of every exercise as one point.
 Climbing: per session the hardest sent boulder and sent/failed attempts per grade, from
 Garmin typed splits (CLIMB_ACTIVE with status CLIMB_COMPLETED / CLIMB_ATTEMPTED).
 """
@@ -18,6 +20,7 @@ from cg_server import queries
 from cg_server.models import Activity, ActivityKind
 from cg_server.tags import TAGS, tags_for
 
+TREADMILL_TYPES = {"treadmill_running", "indoor_running"}
 NOT_WORK = {"WARMUP", "COOLDOWN", "RECOVERY", "REST"}
 
 
@@ -137,6 +140,14 @@ def _weighted(values: list[tuple[float | None, float]]) -> float | None:
     return sum(v * w for v, w in present) / total if total else None
 
 
+def _lap_scale(activity: Activity, laps: list[queries.Lap]) -> float:
+    """Factor from lap distances to the activity's distance; 1 except on a treadmill."""
+    total = sum(lap.distance_m or 0 for lap in laps)
+    if activity.type_key not in TREADMILL_TYPES or not activity.distance_m or total <= 0:
+        return 1.0
+    return activity.distance_m / total
+
+
 def run_point(activity: Activity) -> RunPoint:
     laps = queries.parse_details(activity).laps
     work = [
@@ -148,7 +159,7 @@ def run_point(activity: Activity) -> RunPoint:
     ]
     if work and len(work) < len(laps):
         time = sum(lap.duration_s or 0 for lap in work)
-        dist = sum(lap.distance_m or 0 for lap in work)
+        dist = sum(lap.distance_m or 0 for lap in work) * _lap_scale(activity, laps)
         pace = time / dist * 1000 if dist > 0 else None
         hr = _weighted([(lap.avg_hr, lap.duration_s or 0) for lap in work])
         cadence = _weighted([(lap.avg_cadence_spm, lap.duration_s or 0) for lap in work])
