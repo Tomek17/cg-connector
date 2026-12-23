@@ -182,7 +182,7 @@ def test_activity_fields_are_normalized_and_trimmed(session: Session, settings: 
     assert sets[0]["exercises"][0]["name"] == "BARBELL_BACK_SQUAT"
 
 
-def test_sync_is_idempotent_and_fetches_details_only_once(
+def test_sync_is_idempotent_and_refetches_only_recent_details(
     session: Session, settings: Settings
 ) -> None:
     user = make_user(session, settings.encryption_key)
@@ -195,7 +195,7 @@ def test_sync_is_idempotent_and_fetches_details_only_once(
     assert result.status == SyncStatus.OK
     assert count(session, Activity, user) == 5
     assert count(session, ActivityDetails, user) == 5
-    assert detail_calls(again) == []
+    assert {aid for _, aid in detail_calls(again)} == {5}  # only the last 3 days
     assert result.activities_new == 0
     assert result.activities_updated == 0  # seen again, but nothing changed
 
@@ -218,7 +218,8 @@ def test_next_sync_starts_3_days_before_last_successful_one(
     assert result.activities_updated == 1
     edited = session.scalars(select(Activity).where(Activity.garmin_activity_id == 5)).one()
     assert edited.name == "Poprawiona nazwa"
-    assert {aid for _, aid in detail_calls(fake)} == {6}
+    assert {aid for _, aid in detail_calls(fake)} == {5, 6}
+    assert fake.calls.count("get_activity_splits") == 2  # each once per run
 
 
 def test_interrupted_sync_resumes_from_last_saved_point(
@@ -254,7 +255,8 @@ def test_interrupted_sync_resumes_from_last_saved_point(
     assert windows[1][1] == (backfill_at - timedelta(days=1)).isoformat()
     assert count(session, Activity, user) == 5
     assert count(session, ActivityDetails, user) == 5
-    assert {aid for _, aid in detail_calls(second)} == {1, 2, 3}
+    # 5 is recent, so it is checked again; 4 is not.
+    assert {aid for _, aid in detail_calls(second)} == {1, 2, 3, 5}
     session.refresh(interrupted)
     assert interrupted.status == SyncStatus.FAILED
     assert interrupted.error is not None
@@ -467,7 +469,7 @@ def test_details_error_of_one_activity_does_not_stop_sync(
     # Not fetched again on the next sync (no hammering on a 404).
     again = FakeGarminGateway(activities=activities_fixture())
     run(session, user, again, settings.encryption_key, now=NOW + timedelta(hours=1))
-    assert detail_calls(again) == []
+    assert 2 not in {aid for _, aid in detail_calls(again)}
 
 
 def test_request_limit_first_run_gets_last_30_days_and_history_follows(
@@ -506,8 +508,8 @@ def test_request_limit_first_run_gets_last_30_days_and_history_follows(
     assert statuses[-1] == SyncStatus.OK
     assert count(session, Activity, user) == 5
     assert count(session, ActivityDetails, user) == 5
-    # Details of each activity fetched once, even across runs.
-    splits = [aid for name, aid in all_details if name == "get_activity_splits"]
+    # Details of each activity fetched once, even across runs (5 is rechecked while recent).
+    splits = [aid for name, aid in all_details if name == "get_activity_splits" and aid != 5]
     assert sorted(splits) == sorted(set(splits))
 
 
@@ -576,3 +578,130 @@ def test_climbing_gets_typed_splits_and_old_sessions_are_backfilled(
     session.refresh(climb)
     assert climb.details is not None
     assert climb.details.typed_splits_json["splits"][1]["type"] == "CLIMB_REST"
+
+
+def by_id(session: Session, garmin_id: int) -> Activity | None:
+    return session.scalars(
+        select(Activity).where(Activity.garmin_activity_id == garmin_id)
+    ).one_or_none()
+
+
+def test_sets_corrected_in_garmin_reach_the_database(session: Session, settings: Settings) -> None:
+    user = make_user(session, settings.encryption_key)
+    key = settings.encryption_key
+    acts = [make_activity(1, datetime(2026, 11, 17, 18), "strength_training")]
+    run(session, user, FakeGarminGateway(activities=acts), key)
+
+    class Corrected(FakeGarminGateway):
+        def get_activity_exercise_sets(self, activity_id: int) -> dict[str, Any]:
+            data = super().get_activity_exercise_sets(activity_id)
+            data["exerciseSets"][0]["repetitionCount"] = 8
+            return data
+
+    run(session, user, Corrected(activities=acts), key, now=NOW + timedelta(hours=4))
+
+    activity = by_id(session, 1)
+    assert activity is not None and activity.details is not None
+    assert activity.details.exercise_sets_json["exerciseSets"][0]["repetitionCount"] == 8
+
+
+def test_failed_refetch_keeps_good_details(session: Session, settings: Settings) -> None:
+    user = make_user(session, settings.encryption_key)
+    key = settings.encryption_key
+    run(session, user, FakeGarminGateway(activities=activities_fixture()), key)
+
+    def fail(name: str, _args: tuple[Any, ...]) -> None:
+        if name == "get_activity_hr_in_timezones":
+            raise ConnectionError("HTTP 500")
+
+    fake = FakeGarminGateway(activities=activities_fixture(), on_call=fail)
+    assert run(session, user, fake, key, now=NOW + timedelta(hours=4)).status == SyncStatus.OK
+
+    activity = by_id(session, 5)
+    assert activity is not None and activity.details is not None
+    assert activity.details.fetch_failed is False
+    assert activity.details.laps_json["lapDTOs"]
+
+
+def test_failed_details_are_retried(session: Session, settings: Settings) -> None:
+    user = make_user(session, settings.encryption_key)
+    key = settings.encryption_key
+
+    def fail(name: str, _args: tuple[Any, ...]) -> None:
+        if name == "get_activity_splits":
+            raise ConnectionError("HTTP 500")
+
+    run(session, user, FakeGarminGateway(activities=activities_fixture(), on_call=fail), key)
+    old = by_id(session, 1)
+    assert old is not None and old.details is not None and old.details.fetch_failed
+
+    # The next sync repeats the recent one; the older ones wait a week.
+    run(
+        session,
+        user,
+        FakeGarminGateway(activities=activities_fixture()),
+        key,
+        now=NOW + timedelta(hours=4),
+    )
+    recent = by_id(session, 5)
+    assert recent is not None and recent.details is not None
+    assert recent.details.fetch_failed is False
+    session.refresh(old.details)
+    assert old.details.fetch_failed is True
+
+    old.details.fetched_at = datetime.now(UTC) - timedelta(days=8)
+    session.commit()
+    run(
+        session,
+        user,
+        FakeGarminGateway(activities=activities_fixture()),
+        key,
+        now=NOW + timedelta(hours=8),
+    )
+    session.refresh(old.details)
+    assert old.details.fetch_failed is False
+    assert old.details.laps_json is not None
+
+
+def test_activity_deleted_in_garmin_is_deleted_here(session: Session, settings: Settings) -> None:
+    key = settings.encryption_key
+    user, other = make_user(session, key), make_user(session, key, "brat")
+    for u in (user, other):
+        run(session, u, FakeGarminGateway(activities=activities_fixture()), key)
+
+    left = [a for a in activities_fixture() if a["activityId"] != 5]
+    result = run(
+        session, user, FakeGarminGateway(activities=left), key, now=NOW + timedelta(hours=4)
+    )
+
+    assert result.status == SyncStatus.OK
+    assert count(session, Activity, user) == 4  # older ones outside the window stay
+    assert count(session, ActivityDetails, user) == 4
+    assert count(session, Activity, other) == 5
+
+
+def test_activity_missing_from_one_answer_only_is_kept(
+    session: Session, settings: Settings
+) -> None:
+    user = make_user(session, settings.encryption_key)
+    key = settings.encryption_key
+    run(session, user, FakeGarminGateway(activities=activities_fixture()), key)
+
+    class FirstAnswerEmpty(FakeGarminGateway):
+        def get_activities_by_date(self, *args: Any, **kwargs: Any) -> list[dict[str, Any]]:
+            found = super().get_activities_by_date(*args, **kwargs)
+            return [] if self.calls.count("get_activities_by_date") == 1 else found
+
+    fake = FirstAnswerEmpty(activities=activities_fixture())
+    run(session, user, fake, key, now=NOW + timedelta(hours=4))
+    assert count(session, Activity, user) == 5
+
+
+def test_many_missing_activities_are_not_deleted(session: Session, settings: Settings) -> None:
+    user = make_user(session, settings.encryption_key)
+    key = settings.encryption_key
+    acts = [make_activity(i, datetime(2026, 11, 17, 6 + i), "running") for i in range(1, 7)]
+    run(session, user, FakeGarminGateway(activities=acts), key)
+
+    run(session, user, FakeGarminGateway(activities=[]), key, now=NOW + timedelta(hours=4))
+    assert count(session, Activity, user) == 6

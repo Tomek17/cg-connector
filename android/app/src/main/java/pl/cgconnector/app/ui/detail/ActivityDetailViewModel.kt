@@ -115,9 +115,14 @@ class ActivityDetailViewModel
             /** Po tylu godzinach ponawiamy pobranie, jeśli serwer wcześniej nie miał szczegółów z Garmina. */
             val UNAVAILABLE_RETRY_AFTER: Duration = Duration.ofHours(24)
 
+            /** Świeży trening bywa poprawiany w Garminie (serie, dystans): pobieramy go ponownie co najwyżej raz na godzinę. */
+            val RECENT_ACTIVITY: Duration = Duration.ofDays(5)
+            val RECENT_REFETCH_AFTER: Duration = Duration.ofHours(1)
+
             /**
              * Pobieranie na żądanie: gdy w Room nie ma jeszcze szczegółów albo serwer poprzednio ich nie miał
              * (`details_available = false`) i od tamtej próby minęło ponad [UNAVAILABLE_RETRY_AFTER].
+             * Szczegóły świeżego treningu ([RECENT_ACTIVITY]) odświeżamy po [RECENT_REFETCH_AFTER].
              * Brak treningu w bazie też próbujemy pobrać (np. otwarty z powiadomienia przed odświeżeniem listy).
              */
             fun shouldAutoFetch(
@@ -125,8 +130,9 @@ class ActivityDetailViewModel
                 now: Instant,
             ): Boolean {
                 val fetchedAt = detail?.detailsFetchedAt ?: return true
-                if (detail.detailsAvailable) return false
-                return Duration.between(fetchedAt, now) > UNAVAILABLE_RETRY_AFTER
+                val age = Duration.between(fetchedAt, now)
+                if (Duration.between(detail.activity.startTime, now) < RECENT_ACTIVITY) return age > RECENT_REFETCH_AFTER
+                return !detail.detailsAvailable && age > UNAVAILABLE_RETRY_AFTER
             }
 
             private const val STOP_TIMEOUT_MS = 5_000L

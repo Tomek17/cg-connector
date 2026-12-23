@@ -137,6 +137,16 @@ class ActivityDetailViewModelTest {
     }
 
     @Test
+    fun `details of a recent activity are fetched again after an hour`() {
+        val recent = detail(fetched = true).copy(activity = testActivity(1, start = now.minus(Duration.ofDays(1))))
+
+        assertThat(ActivityDetailViewModel.shouldAutoFetch(recent, now)).isTrue()
+        assertThat(
+            ActivityDetailViewModel.shouldAutoFetch(recent.copy(detailsFetchedAt = now.minus(Duration.ofMinutes(30))), now),
+        ).isFalse()
+    }
+
+    @Test
     fun `old unavailable details are fetched again on open`() =
         runTest {
             val repo = FakeActivityRepository()

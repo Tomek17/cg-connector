@@ -5,16 +5,12 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
-import java.time.LocalDate
 
 /** VO2max, podsumowania okresów i stan synchronizacji. */
 @Dao
 abstract class StatsDao {
     @Query("SELECT * FROM vo2max ORDER BY date ASC")
     abstract fun observeVo2Max(): Flow<List<Vo2MaxEntity>>
-
-    @Query("SELECT MAX(date) FROM vo2max")
-    abstract suspend fun latestVo2MaxDate(): LocalDate?
 
     @Upsert
     abstract suspend fun upsertVo2Max(points: List<Vo2MaxEntity>)

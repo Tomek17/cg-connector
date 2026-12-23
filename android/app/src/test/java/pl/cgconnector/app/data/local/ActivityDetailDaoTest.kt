@@ -65,6 +65,24 @@ class ActivityDetailDaoTest {
         }
 
     @Test
+    fun deleteActivities_removesActivityWithDetailsAndKeepsOthers() =
+        runTest {
+            val dao = db.activityDetailDao()
+            dao.replace(bundle(lapCount = 2))
+            db.activityDao().upsertAll(listOf(activity(2)))
+
+            dao.deleteActivities(listOf(1L))
+
+            assertThat(dao.observe(1).first()).isNull()
+            assertThat(dao.observe(2).first()).isNotNull()
+            // Ten sam trening pobrany od nowa nie odzyskuje starych szczegółów.
+            db.activityDao().upsertAll(listOf(activity(1)))
+            val again = dao.observe(1).first()!!
+            assertThat(again.details).isNull()
+            assertThat(again.laps).isEmpty()
+        }
+
+    @Test
     fun listRefresh_doesNotEraseFetchedDetails() =
         runTest {
             db.activityDetailDao().replace(bundle(lapCount = 2))
@@ -90,7 +108,6 @@ class ActivityDetailDaoTest {
             stats.upsertVo2Max(listOf(Vo2MaxEntity(LocalDate.of(2026, 11, 10), "running", 52.0)))
 
             assertThat(stats.observeVo2Max().first().map { it.value }).containsExactly(50.0, 52.0).inOrder()
-            assertThat(stats.latestVo2MaxDate()).isEqualTo(LocalDate.of(2026, 11, 10))
 
             stats.replaceSummaries("week", listOf(summary("2026-11-02"), summary("2026-11-09")))
             stats.replaceSummaries("week", listOf(summary("2026-11-16")))

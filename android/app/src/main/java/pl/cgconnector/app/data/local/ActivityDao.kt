@@ -28,8 +28,8 @@ interface ActivityDao {
         tag: String?,
     )
 
-    @Query("SELECT MAX(start_time) FROM activities")
-    suspend fun latestStartTime(): Instant?
+    @Query("SELECT id FROM activities WHERE start_time >= :since")
+    suspend fun idsSince(since: Instant): List<Long>
 
     @Query("SELECT COUNT(*) FROM activities")
     suspend fun count(): Int

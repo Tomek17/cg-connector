@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
@@ -51,7 +52,7 @@ class MigrationTest {
                 assertThat(activity?.startTime).isEqualTo(Instant.ofEpochMilli(1_763_361_000_000))
                 assertThat(activity?.paceMinPerKm).isNull()
                 assertThat(db.statsDao().getSyncStatus()).isNull()
-                assertThat(db.statsDao().latestVo2MaxDate()).isNull()
+                assertThat(db.statsDao().observeVo2Max().first()).isEmpty()
             } finally {
                 db.close()
             }

@@ -9,7 +9,12 @@ Rules (MASTER_PROMPT 3.1, docs/research/garmin.md section 5):
 - One transaction per activity (summary + details), and the cursors are saved after each
   chunk, so an interrupted sync (laptop sleep) resumes where it stopped.
 - The user's heart rate zone settings once per run (copy in `hr_zones`).
-- Details (laps, HR zones, strength sets) only for activities we do not have details for.
+- Details (laps, HR zones, strength sets) for new activities and ones whose summary changed.
+  At the end of a run, with what is left of the request limit: again for activities of the
+  last 3 days (sets corrected in Garmin do not change the summary) and a few older ones whose
+  details failed before (once a week each). A failed refetch never replaces good details.
+- Activities deleted in Garmin within the current window are deleted here too, after a
+  second list request confirms it; many missing at once are left alone as suspicious.
 - A pause before every request. HTTP 429 stops the sync at once, with no retries, and
   starts the 24 h pause for this user. Tokens are saved again after every session.
 - Error texts stored in `sync_runs.error` are fixed strings: no response bodies.
@@ -21,6 +26,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from datetime import time as dt_time
 from pathlib import Path
 from typing import Any, TypeVar
 from zoneinfo import ZoneInfo
@@ -52,10 +58,16 @@ T = TypeVar("T")
 GARMIN_DATETIME = "%Y-%m-%d %H:%M:%S"
 # Older climbing sessions whose typed splits are fetched per run (1 request each).
 CLIMBING_BACKFILL_PER_RUN = 20
+# Older activities whose details failed, retried per run, and how long to wait between tries.
+FAILED_RETRY_PER_RUN = 5
+FAILED_RETRY_AFTER = timedelta(days=7)
+# More activities than this missing from Garmin at once: not deleted (wrong account, bad answer).
+MAX_DELETED_PER_RUN = 5
 # Keys never stored, at any depth: GPS positions, owner and device identifiers.
 PRIVATE_KEY = re.compile(
     r"latitude|longitude|owner|location|device|userprofile|profileimage|polyline", re.I
 )
+DETAIL_FIELDS = ("laps_json", "hr_zones_json", "exercise_sets_json", "typed_splits_json")
 VO2MAX_SPORTS = {"generic": "running", "cycling": "cycling"}
 
 
@@ -192,6 +204,10 @@ def _apply_summary(activity: Activity, raw: dict[str, Any], tz: ZoneInfo) -> Non
     activity.summary_json = trimmed_summary(raw)
 
 
+def _ids(raw_list: list[dict[str, Any]]) -> set[int]:
+    return {int(raw["activityId"]) for raw in raw_list if raw.get("activityId") is not None}
+
+
 def _date_range(start: date, end: date, days: int) -> list[tuple[date, date]]:
     chunks = []
     while start <= end:
@@ -226,11 +242,13 @@ class _UserSync:
         self.tz = ZoneInfo(options.timezone)
         self.paced = paced
         self.vo2max_points = 0
+        self.fetched: set[int] = set()  # Garmin ids whose details were fetched in this run
 
     def forward(self, start: date, today: date, chunk_days: int, backfill: date | None) -> None:
         """Current window, oldest chunk first, so the forward cursor stays contiguous."""
         for chunk_start, chunk_end in _date_range(start, today, chunk_days):
-            self.chunk(chunk_start, chunk_end)
+            seen = self.chunk(chunk_start, chunk_end)
+            self.remove_deleted(chunk_start, chunk_end, seen)
             self.run.cursor_date = chunk_end
             if backfill is None:  # first sync: the history starts where this window starts
                 backfill = self.run.backfill_date = chunk_start
@@ -245,15 +263,45 @@ class _UserSync:
             backfill = self.run.backfill_date = chunk_start
             self.session.commit()
 
-    def chunk(self, start: date, end: date) -> None:
-        raw_list = self.paced(
+    def list_raw(self, start: date, end: date) -> list[dict[str, Any]]:
+        return self.paced(
             self.gateway.get_activities_by_date, start.isoformat(), end.isoformat(), None, "asc"
         )
+
+    def chunk(self, start: date, end: date) -> set[int]:
+        """Sync one window; returns the Garmin ids seen in it."""
+        raw_list = self.list_raw(start, end)
         for raw in sorted(raw_list, key=lambda a: str(a.get("startTimeLocal", ""))):
             if raw.get("activityId") is None or not raw.get("startTimeLocal"):
                 continue
             self.activity(raw)
         self.vo2max(start, end)
+        return _ids(raw_list)
+
+    def remove_deleted(self, start: date, end: date, seen: set[int]) -> None:
+        stored = self.session.scalars(
+            select(Activity).where(
+                Activity.user_id == self.user.id,
+                Activity.start_time_local >= datetime.combine(start, dt_time.min),
+                Activity.start_time_local < datetime.combine(end + timedelta(days=1), dt_time.min),
+            )
+        ).all()
+        missing = [a for a in stored if a.garmin_activity_id not in seen]
+        if not missing:
+            return
+        if len(missing) > MAX_DELETED_PER_RUN:
+            log.warning("user_id=%s: %s activities missing, kept", self.user.id, len(missing))
+            return
+        # One day wider: an activity moved to a neighbouring day is not a deleted one.
+        days = [a.start_time_local.date() for a in missing]
+        still_there = _ids(
+            self.list_raw(min(days) - timedelta(days=1), max(days) + timedelta(days=1))
+        )
+        for activity in missing:
+            if activity.garmin_activity_id not in still_there:
+                self.session.delete(activity)
+                self.run.activities_updated += 1
+        self.session.commit()
 
     def activity(self, raw: dict[str, Any]) -> None:
         garmin_id = int(raw["activityId"])
@@ -266,13 +314,52 @@ class _UserSync:
             activity = Activity(user_id=self.user.id, garmin_activity_id=garmin_id)
             self.session.add(activity)
             self.run.activities_new += 1
-        elif activity.summary_json != trimmed_summary(raw):
+            edited = False
+        else:
             # Every stored column is derived from the trimmed summary, so this is a real edit.
-            self.run.activities_updated += 1
+            edited = activity.summary_json != trimmed_summary(raw)
+            self.run.activities_updated += edited
         _apply_summary(activity, raw, self.tz)
-        if activity.details is None:
-            activity.details = self.details(garmin_id, activity.kind)
+        if activity.details is None or edited:
+            self.refresh_details(activity)
         self.session.commit()  # one transaction per activity
+
+    def refresh_details(self, activity: Activity) -> None:
+        """Fetch details; keeps the stored ones if they are good and the fetch failed."""
+        self.fetched.add(activity.garmin_activity_id)
+        new = self.details(activity.garmin_activity_id, activity.kind)
+        old = activity.details
+        if old is None:
+            activity.details = new
+            return
+        old.fetched_at = utcnow()
+        if new.fetch_failed:
+            return
+        for field in DETAIL_FIELDS:
+            setattr(old, field, getattr(new, field))
+        old.fetch_failed = False
+
+    def recheck(self, since: date) -> None:
+        """Details again for recent activities, then for a few older failed ones."""
+        mine = select(Activity).join(ActivityDetails).where(Activity.user_id == self.user.id)
+        newest_first = Activity.start_time_utc.desc()
+        recent_from = datetime.combine(since, dt_time.min)
+        recent = self.session.scalars(
+            mine.where(Activity.start_time_local >= recent_from).order_by(newest_first)
+        ).all()
+        failed = self.session.scalars(
+            mine.where(
+                Activity.start_time_local < recent_from,
+                ActivityDetails.fetch_failed.is_(True),
+                ActivityDetails.fetched_at < utcnow() - FAILED_RETRY_AFTER,
+            )
+            .order_by(newest_first)
+            .limit(FAILED_RETRY_PER_RUN)
+        ).all()
+        for activity in [*recent, *failed]:
+            if activity.garmin_activity_id not in self.fetched:
+                self.refresh_details(activity)
+                self.session.commit()
 
     def details(self, garmin_id: int, kind: ActivityKind) -> ActivityDetails:
         """Details of one activity. An error here (404, 5xx, bad data) only marks these
@@ -457,6 +544,7 @@ def _sync_user_locked(
         if backfill is not None:
             job.history(backfill, history_target, options.chunk_days)
         job.climbing_backfill()
+        job.recheck(today - timedelta(days=options.overlap_days))
     except RequestLimitReached:
         session.rollback()
         limit_reached = True
