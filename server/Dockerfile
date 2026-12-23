@@ -1,5 +1,5 @@
 # Obrazy przypięte digestem (tag zostaje dla czytelności); aktualizuje je Dependabot.
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS base
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 # cg-server w PATH: działa "docker compose run --rm cg-server cg-server <polecenie>"
 ENV PATH="/app/.venv/bin:$PATH"
