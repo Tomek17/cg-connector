@@ -66,7 +66,7 @@ services:
   ngrok:
     profiles: ["ngrok"]
     # Przypięty digestem; aktualizuje go Dependabot (ekosystem docker-compose).
-    image: ngrok/ngrok:3.39.13-debian@sha256:ff3b5c3674432d14a786349908b7bdf28ee56c25662637afcbe7180d471993ef
+    image: ngrok/ngrok:3.39.16-debian@sha256:f4aecc0b87f9c830930268d0f607aa27866a7a486da99b35d7bf3ffd72c9636e
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
