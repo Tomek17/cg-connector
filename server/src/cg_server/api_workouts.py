@@ -4,7 +4,8 @@
   201 when created, 200 with the existing workout when the `client_id` is known.
 - `POST /workouts/{id}/schedule` queues it for a date in the outbox (one entry per
   workout and day) and tries to send it at once, in the background.
-- `GET /scheduled?from&to` -> `{"items": [...]}`, `DELETE /scheduled/{id}`
+- `GET /scheduled?from&to` -> `{"items": [...]}` with `completion` (plan versus done, see
+  `cg_server.completion`), `DELETE /scheduled/{id}`
   (only this user's entries).
 """
 
@@ -24,6 +25,7 @@ from pydantic import UUID4, BaseModel, Field
 
 from cg_server import workouts
 from cg_server.api import CurrentUser, DbSession, local_tz
+from cg_server.completion import completions
 from cg_server.models import ScheduleStatus, WorkoutOrigin
 from cg_server.outbox import OutboxRunner
 from cg_server.workout_definition import DefinitionError, WorkoutDefinition
@@ -123,7 +125,10 @@ def list_scheduled(
             detail=f"'to' must be after 'from', at most {MAX_LIST_DAYS} days",
         )
     items = workouts.list_scheduled(session, user, start, end)
-    return ScheduledList(items=[scheduled_out(i) for i in items])
+    done = completions(
+        session, user, start, end, now=datetime.now(local_tz(request)), tz=local_tz(request)
+    )
+    return ScheduledList(items=[scheduled_out(i, done.get(i.id)) for i in items])
 
 
 @router.delete("/scheduled/{scheduled_id}")

@@ -121,6 +121,32 @@ class MigrationTest {
             }
         }
 
+    @Test
+    fun migrate4To5_keepsPlanAndAddsEmptyCompletion() =
+        runTest {
+            createDatabaseFromSchema(version = 4)
+            context.openOrCreateDatabase(dbName, Context.MODE_PRIVATE, null).use { db ->
+                db.execSQL(
+                    "INSERT INTO workout_queue (id, name, sport, date, status, delete_requested, created_at) " +
+                        "VALUES (3, 'Bieg', 'running', '2030-01-01', 'sent', 0, 0)",
+                )
+            }
+
+            val db =
+                Room
+                    .databaseBuilder(context, CgDatabase::class.java, dbName)
+                    .allowMainThreadQueries()
+                    .build()
+            try {
+                val row = db.workoutQueueDao().getById(3)
+                assertThat(row?.name).isEqualTo("Bieg")
+                assertThat(row?.completionJson).isNull()
+                assertThat(row?.toDomain()?.completion).isNull()
+            } finally {
+                db.close()
+            }
+        }
+
     /**
      * Pusta baza dokładnie wg wyeksportowanego schematu (`app/schemas/.../<version>.json`, katalog roboczy
      * testów to moduł `app`), razem z identity hash w `room_master_table`.

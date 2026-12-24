@@ -44,6 +44,8 @@ data class ScheduledOutDto(
     @SerialName("last_error") val lastError: String? = null,
     /** Definicja treningu (wersja 1); starszy serwer jej nie wysyła. */
     val definition: JsonObject? = null,
+    /** Plan kontra wykonanie (`CompletionOut`), czyta je `CompletionJson`; brak dla treningów przed nami. */
+    val completion: JsonObject? = null,
 )
 
 /** `GET /api/v1/scheduled` (schemat `ScheduledList`); bez wpisów `deleted`. */

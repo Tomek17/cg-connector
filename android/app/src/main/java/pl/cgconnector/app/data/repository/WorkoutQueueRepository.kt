@@ -224,7 +224,8 @@ class OfflineFirstWorkoutQueueRepository
         }
 
         private suspend fun refreshStatuses(): Int {
-            val from = today().minusDays(1)
+            // Minione wpisy też: ich wykonanie zmienia się po każdej synchronizacji z Garminem.
+            val from = today().minusDays(KEEP_PAST_DAYS)
             val to = from.plusDays(CgApi.MAX_SCHEDULED_DAYS)
             val items = remote.listScheduled(from, to)
             val local = dao.getAll()
@@ -232,7 +233,7 @@ class OfflineFirstWorkoutQueueRepository
             items.forEach { dto ->
                 val date = LocalDate.parse(dto.date)
                 if (dto.id in known) {
-                    dao.applyServerState(dto.id, dto.name, date, dto.status, dto.lastError)
+                    dao.applyServerState(dto.id, dto.name, date, dto.status, dto.lastError, dto.completion?.toString())
                     dto.definition?.let { dao.fillDefinition(dto.id, it.toString()) }
                 } else {
                     dao.insert(
@@ -247,6 +248,7 @@ class OfflineFirstWorkoutQueueRepository
                             remoteScheduledId = dto.id,
                             lastError = dto.lastError,
                             createdAt = clock.instant(),
+                            completionJson = dto.completion?.toString(),
                         ),
                     )
                 }

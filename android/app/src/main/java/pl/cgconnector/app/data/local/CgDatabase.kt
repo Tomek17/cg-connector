@@ -17,15 +17,17 @@ import androidx.room.TypeConverters
         SyncStatusEntity::class,
         QueuedWorkoutEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
     // 1→2: nowe tabele i kolumny NULL w activities; Room generuje SQL na podstawie schemas/1.json i 2.json.
     // 2→3: nowa tabela workout_queue (kolejka treningów).
     // 3→4: kolumna activities.tag (NULL); istniejące wiersze dostaną tagi przy następnym odświeżeniu.
+    // 4→5: kolumna workout_queue.completion_json (NULL); wypełni ją następne odświeżenie Planu.
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
     ],
 )
 @TypeConverters(Converters::class)
