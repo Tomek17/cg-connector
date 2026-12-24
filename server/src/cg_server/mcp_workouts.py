@@ -24,7 +24,9 @@ from pydantic import Field, WithJsonSchema
 from sqlalchemy.orm import Session, sessionmaker
 
 from cg_server import workouts
+from cg_server.completion import Completion, TargetResult, completions
 from cg_server.config import Settings
+from cg_server.mcp_read import fmt_duration, fmt_pace
 from cg_server.models import ScheduledWorkout, ScheduleStatus, User, WorkoutOrigin
 from cg_server.outbox import OutboxRunner
 from cg_server.workout_definition import DefinitionError, preview
@@ -104,6 +106,45 @@ def _item(item: ScheduledWorkout) -> dict[str, Any]:
     return data
 
 
+def _target_text(target: TargetResult) -> str:
+    """E.g. "5/6x pace 4:30-4:45: 4:28 ok", "hr 136-150: 154 higher (6:40/km)"."""
+
+    def value(v: int | None) -> str:
+        return "" if v is None else (fmt_pace(v) or "") if target.kind == "pace" else str(v)
+
+    text = (
+        f"{target.kind} {value(target.low)}-{value(target.high)}: "
+        f"{value(target.actual)} {target.verdict.value}"
+    )
+    if target.pace_s_per_km:
+        text += f" ({fmt_pace(target.pace_s_per_km)}/km)"
+    if target.steps_planned > 1 or target.steps_done != target.steps_planned:
+        text = f"{target.steps_done}/{target.steps_planned}x {text}"
+    return text
+
+
+def _completion(item: ScheduledWorkout, done: Completion) -> dict[str, Any]:
+    """`result` plus done/planned amounts and targets, short keys."""
+    data: dict[str, Any] = {"result": done.status.value}
+    activity = done.activity
+    if activity is None:
+        return data
+    data["activity_id"] = activity.garmin_activity_id
+    day = activity.start_time_local.date()
+    if day != item.date:
+        data["done_on"] = day.isoformat()
+    if time := fmt_duration(activity.duration_s):
+        planned = fmt_duration(done.planned_duration_s)
+        data["time"] = f"{time} of {planned}" if planned else time
+    if done.sets_planned:
+        data["sets"] = f"{done.sets_done} of {done.sets_planned}"
+    if pace := fmt_pace(activity.avg_pace_s_per_km):
+        data["pace"] = pace
+    if done.targets:
+        data["targets"] = [_target_text(t) for t in done.targets]
+    return data
+
+
 def register_workout_tools(
     mcp: MCPServer,
     settings: Settings,
@@ -167,14 +208,19 @@ def register_workout_tools(
     def list_scheduled_workouts(
         from_date: FromDate = None, to_date: ToDate = None
     ) -> CallToolResult:
-        """Workouts scheduled by CG-connector, with status."""
+        """Workouts scheduled by CG-connector, with status; past: result, actual vs plan."""
         start = from_date or datetime.now(tz).date()
         end = to_date or start + timedelta(days=LIST_DEFAULT_DAYS)
         if end < start or (end - start).days > MAX_LIST_DAYS:
             raise ToolError(f"to_date must be after from_date, at most {MAX_LIST_DAYS} days.")
         with sessions() as session:
-            items = workouts.list_scheduled(session, current_user(session), start, end)
-            return _result({"range": f"{start}..{end}", "items": [_item(i) for i in items]})
+            user = current_user(session)
+            items = workouts.list_scheduled(session, user, start, end)
+            done = completions(session, user, start, end, now=datetime.now(tz), tz=tz)
+            rows = [
+                {**_item(i), **(_completion(i, done[i.id]) if i.id in done else {})} for i in items
+            ]
+            return _result({"range": f"{start}..{end}", "items": rows})
 
     @mcp.tool(annotations=DELETE)
     async def delete_scheduled_workout(scheduled_id: int) -> CallToolResult:

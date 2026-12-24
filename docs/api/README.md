@@ -93,11 +93,25 @@ najstarsze niezaplanowane szkice.
 `POST /workouts/{id}/schedule` z `{"date": "YYYY-MM-DD"}` (dziś … +365 dni): jeden wpis na trening
 i dzień (powtórzenie zwraca ten sam, `200`). Wysyłka do Garmin Connect zaczyna się od razu w tle,
 potem co 15 min. `GET /scheduled` zwraca `{"items": [...]}`, element: `id`, `workout_id`, `name`,
-`sport`, `date`, `status`, `last_error`. Statusy: `pending` (w kolejce), `sent` (w kalendarzu
+`sport`, `date`, `status`, `last_error`, `definition`, `completion`. Statusy: `pending` (w kolejce), `sent` (w kalendarzu
 Garmina, zegarek pobierze przy synchronizacji), `failed` (nie wysłano, patrz `last_error`; ponowne
 zaplanowanie ponawia), `deleting` (usuwanie z kalendarza Garmina w toku), `deleted` (pomijane na
 liście). `last_error` to `<kod>: <opis po angielsku>`, kody: `send_failed`, `delete_failed`,
 `rate_limited` (HTTP 429, pauza 24 h), `garmin_login_needed`, `date_passed`.
+
+Pole `completion` (plan kontra wykonanie) mają wpisy zrobione i minione; serwer liczy je przy
+każdym odczycie z aktywności z Garmina, niczego nie zapisuje:
+
+- `status`: `done`, `changed` (czas poniżej 80% albo powyżej 125% planu, w siłowni mniej niż 80%
+  serii), `moved` (niezrobiony, ten sam trening zaplanowano ponownie do 3 dni później), `missed`,
+  `waiting` (nie było jeszcze udanej synchronizacji po tym dniu).
+- Dopasowanie po kolei: nazwa „CG …” tego samego dnia, ta sama nazwa do 3 dni obok, ten sam sport
+  tego samego dnia, ten sam sport następnego dnia przy podobnym czasie.
+- `activity_id`, `activity_date` (dzień wykonania), `duration_s`/`planned_duration_s`, `distance_m`,
+  `pace_s_per_km`, `avg_hr`, `sets_done`/`sets_planned`.
+- `targets`: etapy z tym samym celem: `kind` (`pace` w s/km, `hr` w bpm), `from`, `to`, `actual`,
+  `verdict` (`ok`, `faster`, `slower`, `higher`, `lower`; tolerancja 3 s/km i 2 bpm),
+  `steps_done`/`steps_planned`, a przy tętnie też `pace_s_per_km`. Cel nie zmienia `status`.
 
 `DELETE /scheduled/{id}` zwraca wpis ze statusem `deleting` albo `deleted` (`404` dla cudzego).
 Po usunięciu ostatniego wpisu danego treningu serwer usuwa też trening „CG …” z biblioteki Garmina

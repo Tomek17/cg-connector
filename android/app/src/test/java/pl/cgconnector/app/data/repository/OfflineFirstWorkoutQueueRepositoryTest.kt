@@ -20,8 +20,10 @@ import org.junit.runner.RunWith
 import pl.cgconnector.app.data.local.CgDatabase
 import pl.cgconnector.app.data.remote.FakeWorkoutRemoteDataSource
 import pl.cgconnector.app.data.remote.NewWorkoutDto
+import pl.cgconnector.app.data.remote.ScheduledOutDto
 import pl.cgconnector.app.data.remote.WorkoutOutDto
 import pl.cgconnector.app.data.remote.WorkoutRemoteDataSource
+import pl.cgconnector.app.domain.workout.CompletionStatus
 import pl.cgconnector.app.domain.workout.QueueStatus
 import pl.cgconnector.app.domain.workout.RunStep
 import pl.cgconnector.app.domain.workout.RunStepKind
@@ -221,6 +223,25 @@ class OfflineFirstWorkoutQueueRepositoryTest {
         }
 
     @Test
+    fun sync_showsWhatWasDoneInPastWeeks() =
+        runTest {
+            val past = LocalDate.of(2029, 12, 20)
+            val entry = ScheduledOutDto(id = 5, workoutId = 6, name = "Bieg", sport = "running", date = past.toString(), status = "sent")
+            remote.listed = listOf(entry)
+            repository.sync()
+            assertThat(queue().single().completion).isNull()
+
+            val completion = """{"status":"done","activity_id":7,"activity_date":"2029-12-21"}"""
+            remote.listed = listOf(entry.copy(completion = Json.parseToJsonElement(completion) as JsonObject))
+            repository.sync()
+
+            val done = queue().single().completion
+            assertThat(done?.status).isEqualTo(CompletionStatus.DONE)
+            assertThat(done?.activityId).isEqualTo(7)
+            assertThat(remote.listedFrom).isEqualTo(LocalDate.of(2029, 12, 11))
+        }
+
+    @Test
     fun replace_queuesNewVersionAndDeletesOld() =
         runTest {
             val created = server.createWorkout(NewWorkoutDto("00000000-0000-4000-8000-00000000000b", WORKOUT_JSON))
@@ -243,6 +264,8 @@ class OfflineFirstWorkoutQueueRepositoryTest {
     ) : WorkoutRemoteDataSource by delegate {
         var failure: Exception? = null
         var loseScheduleResponse = false
+        var listed: List<ScheduledOutDto>? = null
+        var listedFrom: LocalDate? = null
         val created = mutableListOf<NewWorkoutDto>()
         val deleted = mutableListOf<Long>()
 
@@ -256,6 +279,14 @@ class OfflineFirstWorkoutQueueRepositoryTest {
             workoutId: Long,
             date: LocalDate,
         ) = delegate.schedule(workoutId, date).also { if (loseScheduleResponse) throw IOException("response lost") }
+
+        override suspend fun listScheduled(
+            from: LocalDate,
+            to: LocalDate,
+        ): List<ScheduledOutDto> {
+            listedFrom = from
+            return listed ?: delegate.listScheduled(from, to)
+        }
 
         override suspend fun deleteScheduled(scheduledId: Long) =
             delegate.deleteScheduled(scheduledId).also { deleted += scheduledId }

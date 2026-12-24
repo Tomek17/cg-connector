@@ -493,6 +493,34 @@
     <string name="tag_save_failed">Nie udało się zapisać tagu: %1$s</string>
 
     <!-- Szczegóły treningu z Planu -->
+    <!-- Plan kontra wykonanie -->
+    <string name="completion_title">Plan i wykonanie</string>
+    <string name="completion_done">Zrobiony</string>
+    <string name="completion_changed">Zmieniony</string>
+    <string name="completion_moved">Przełożony</string>
+    <string name="completion_missed">Pominięty</string>
+    <string name="completion_waiting">Czeka na dane z Garmina</string>
+    <string name="completion_changed_text">Trening był wyraźnie krótszy albo dłuższy niż w planie.</string>
+    <string name="completion_moved_text">Tego dnia treningu nie było, ale ten sam trening jest zaplanowany ponownie kilka dni później.</string>
+    <string name="completion_missed_text">W danych z Garmina nie ma treningu, który pasuje do tego wpisu.</string>
+    <string name="completion_waiting_text">Serwer nie pobrał jeszcze danych z Garmina po tym dniu.</string>
+    <string name="completion_done_on">zrobiony: %1$s</string>
+    <string name="completion_day">Zrobiony innego dnia</string>
+    <string name="completion_time">Czas</string>
+    <string name="completion_distance">Dystans</string>
+    <string name="completion_sets">Serie</string>
+    <string name="completion_sets_line">serie: %1$s</string>
+    <string name="completion_of">%1$s z %2$s</string>
+    <string name="completion_steps">Etapy: %1$d z %2$d</string>
+    <string name="completion_pace_at_hr">tempo %1$s /km</string>
+    <string name="completion_target_pace_line">Tempo %1$s /km (plan %2$s): %3$s</string>
+    <string name="completion_target_hr_line">Tętno %1$s bpm (plan %2$s): %3$s</string>
+    <string name="completion_on_target">zgodnie z planem</string>
+    <string name="completion_faster">szybciej o %1$d s</string>
+    <string name="completion_slower">wolniej o %1$d s</string>
+    <string name="completion_hr_lower">niżej o %1$d</string>
+    <string name="completion_hr_higher">wyżej o %1$d</string>
+    <string name="completion_open_activity">Otwórz aktywność</string>
     <string name="plan_detail_title">Trening z Planu</string>
     <string name="plan_detail_edit">Edytuj</string>
     <string name="plan_detail_missing">Tego treningu nie ma już w Planie.</string>

@@ -46,6 +46,10 @@ import pl.cgconnector.app.ui.components.RefreshIconButton
 import pl.cgconnector.app.ui.components.activityType
 import pl.cgconnector.app.ui.components.StatusBadge
 import pl.cgconnector.app.ui.format.Formatters
+import pl.cgconnector.app.ui.plan.completionSummary
+import pl.cgconnector.app.ui.plan.labelRes
+import pl.cgconnector.app.ui.plan.targetSummary
+import pl.cgconnector.app.ui.plan.tone
 import pl.cgconnector.app.ui.theme.StatusTone
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -207,7 +211,7 @@ private fun QueueRow(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { StatusBadge(stringResource(item.statusLabel()), item.statusTone()) }
+                Box(Modifier.weight(1f)) { PlanStatusBadge(item) }
                 if (item.canRetry) {
                     val description = stringResource(R.string.queue_retry_description, item.name)
                     TextButton(onClick = onRetry, modifier = Modifier.semantics { contentDescription = description }) {
@@ -227,7 +231,11 @@ private fun QueueRow(
                     }
                 }
             }
-            if (item.status == QueueStatus.FAILED && item.lastError != null) {
+            item.completion?.let { completion ->
+                completionSummary(completion, item.date)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                completion.targets.firstOrNull()?.let { Text(targetSummary(it), style = MaterialTheme.typography.bodySmall) }
+            }
+            if (item.status == QueueStatus.FAILED && item.lastError != null && item.completion?.isDone != true) {
                 Text(stringResource(R.string.queue_error_intro), style = MaterialTheme.typography.bodySmall)
                 Text(
                     item.lastError,
@@ -239,6 +247,17 @@ private fun QueueRow(
                 Text(stringResource(R.string.queue_created_elsewhere), style = MaterialTheme.typography.bodySmall)
             }
         }
+    }
+}
+
+/** Minione treningi pokazują wykonanie, a przyszłe stan wysyłki do Garmina. */
+@Composable
+internal fun PlanStatusBadge(item: QueuedWorkout) {
+    val completion = item.completion?.takeUnless { item.deleteRequested }
+    if (completion != null) {
+        StatusBadge(stringResource(completion.status.labelRes()), completion.status.tone())
+    } else {
+        StatusBadge(stringResource(item.statusLabel()), item.statusTone())
     }
 }
 

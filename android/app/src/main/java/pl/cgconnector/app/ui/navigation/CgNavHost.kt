@@ -279,6 +279,7 @@ fun CgNavHost(start: StartScreen) {
                                 else -> Unit
                             }
                         },
+                        onOpenActivity = { id -> navController.navigate(ActivityDetailDestination(id)) },
                     )
                 }
                 composable<ProgressDestination> {

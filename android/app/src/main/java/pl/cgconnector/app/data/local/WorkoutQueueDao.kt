@@ -61,8 +61,8 @@ interface WorkoutQueueDao {
 
     /** Stan z `GET /scheduled`; wiersze z niewykonanym zleceniem usunięcia zostają bez zmian. */
     @Query(
-        "UPDATE workout_queue SET name = :name, date = :date, status = :status, last_error = :lastError " +
-            "WHERE remote_scheduled_id = :remoteScheduledId AND delete_requested = 0",
+        "UPDATE workout_queue SET name = :name, date = :date, status = :status, last_error = :lastError, " +
+            "completion_json = :completionJson WHERE remote_scheduled_id = :remoteScheduledId AND delete_requested = 0",
     )
     suspend fun applyServerState(
         remoteScheduledId: Long,
@@ -70,6 +70,7 @@ interface WorkoutQueueDao {
         date: LocalDate,
         status: String,
         lastError: String?,
+        completionJson: String?,
     )
 
     /** Definicja z serwera dla wpisów utworzonych poza aplikacją (Claude); własnej definicji nie nadpisuje. */

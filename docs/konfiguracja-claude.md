@@ -111,7 +111,7 @@ Claude sam wybiera narzędzie na podstawie pytania. Nie musisz znać nazw. Daty 
 |---|---|
 | `create_workout` | Zapisuje **szkic** treningu (bieg, rower albo pływanie z krokami (pływanie: basen 25 lub 50 m, dystanse w metrach, styl), siłowy albo „inne”/bouldering z samym opisem; Garmin nie ma typu treningu dla wspinaczki, więc bouldering trafia do kalendarza jako „Inne”) i zwraca podgląd. Jeszcze niczego nie wysyła. |
 | `schedule_workout` | Wysyła trening do **kalendarza Garmin Connect** na wybrany dzień (dziś lub później) i zwraca status. |
-| `list_scheduled_workouts` | Treningi zaplanowane przez CG-connector (domyślnie od dziś na 30 dni) ze statusem. |
+| `list_scheduled_workouts` | Treningi zaplanowane przez CG-connector (domyślnie od dziś na 30 dni) ze statusem; dla minionych także wykonanie: zrobiony, zmieniony, przełożony albo pominięty oraz czas, tempo i tętno wobec planu. |
 | `delete_scheduled_workout` | Usuwa zaplanowany trening z kalendarza Garmin. Działa **tylko** dla treningów utworzonych przez CG-connector i tylko na Twoje wyraźne polecenie. |
 
 Trening trafia do kalendarza Garmin Connect, a na zegarek **przy najbliższej synchronizacji zegarka z aplikacją Garmin Connect** na telefonie. CG-connector nie łączy się z zegarkiem bezpośrednio.

@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Iterator
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -11,16 +11,19 @@ import pytest
 from fastapi import FastAPI
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
+from sqlalchemy import select
 
 from cg_server.app import create_app
 from cg_server.config import Settings
 from cg_server.crypto import encrypt
 from cg_server.db import open_db
 from cg_server.garmin.fake import FakeGarminGateway
-from cg_server.models import GarminCredentials, GarminStatus
+from cg_server.models import GarminCredentials, GarminStatus, ScheduledWorkout, ScheduleStatus, User
 from cg_server.user_secrets import SecretKind, issue_secret
 from cg_server.users import add_user
+from cg_server.workouts import create_workout
 from tests.helpers import BASE, PUBLIC_HOST, login_tokens, running
+from tests.seed import add_activity, add_sync
 
 pytestmark = pytest.mark.anyio
 
@@ -131,6 +134,47 @@ async def test_create_schedule_list_delete(
         )
         assert deleted["status"] == "deleted"
         assert fake.calendar == {}
+
+
+async def test_list_shows_what_was_done(
+    app: FastAPI, codes: dict[str, str], settings: Settings
+) -> None:
+    day = DAY - timedelta(days=10)
+    definition = {
+        "sport": "running",
+        "name": "Easy",
+        "steps": [
+            {
+                "type": "interval",
+                "seconds": 3000,
+                "target": {"type": "pace", "from": "5:30", "to": "5:10"},
+            }
+        ],
+    }
+    with open_db(settings)() as session:
+        user = session.scalars(select(User).where(User.name == "tomek")).one()
+        workout, _ = create_workout(session, user, definition, origin="mcp")
+        for days in (0, 1):
+            session.add(
+                ScheduledWorkout(
+                    user_id=user.id,
+                    workout_id=workout.id,
+                    date=day + timedelta(days=days),
+                    status=ScheduleStatus.SENT,
+                )
+            )
+        add_activity(session, user, 7, datetime.combine(day, datetime.min.time()), name="CG Easy")
+        add_sync(session, user, datetime.now(UTC))
+        session.commit()
+    async with running(app) as http:
+        token = (await login_tokens(http, codes["tomek"]))["access_token"]
+        args = {"from_date": day.isoformat(), "to_date": DAY.isoformat()}
+        listed = await call_tool(http, token, "list_scheduled_workouts", args)
+    done, missed = listed["items"]
+    assert (done["result"], done["activity_id"]) == ("done", 7)
+    assert (done["time"], done["pace"]) == ("50:00 of 50:00", "5:00")
+    assert done["targets"] == ["pace 5:10-5:30: 5:00 faster"]
+    assert missed["result"] == "missed" and "activity_id" not in missed
 
 
 async def test_invalid_definition_gives_readable_error(app: FastAPI, codes: dict[str, str]) -> None:

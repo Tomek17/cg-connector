@@ -57,11 +57,9 @@ import pl.cgconnector.app.domain.workout.StrengthWorkout
 import pl.cgconnector.app.domain.workout.Stroke
 import pl.cgconnector.app.domain.workout.WorkoutSport
 import pl.cgconnector.app.ui.components.BackIconButton
-import pl.cgconnector.app.ui.components.StatusBadge
 import pl.cgconnector.app.ui.format.Formatters
+import pl.cgconnector.app.ui.queue.PlanStatusBadge
 import pl.cgconnector.app.ui.queue.sportLabel
-import pl.cgconnector.app.ui.queue.statusLabel
-import pl.cgconnector.app.ui.queue.statusTone
 import pl.cgconnector.app.ui.workout.RunningForm
 import pl.cgconnector.app.ui.workout.labelRes
 import java.time.format.DateTimeFormatter
@@ -70,10 +68,11 @@ import java.time.format.DateTimeFormatter
 fun PlanWorkoutRoute(
     onBack: () -> Unit,
     onEdit: (QueuedWorkout) -> Unit,
+    onOpenActivity: (Long) -> Unit,
     viewModel: PlanWorkoutViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    PlanWorkoutScreen(state = state, onBack = onBack, onEdit = onEdit)
+    PlanWorkoutScreen(state = state, onBack = onBack, onEdit = onEdit, onOpenActivity = onOpenActivity)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,6 +81,7 @@ fun PlanWorkoutScreen(
     state: PlanWorkoutUiState,
     onBack: () -> Unit,
     onEdit: (QueuedWorkout) -> Unit,
+    onOpenActivity: (Long) -> Unit = {},
 ) {
     val item = state.item
     val definition = state.definition
@@ -111,6 +111,9 @@ fun PlanWorkoutScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Header(item) }
+            item.completion?.let { completion ->
+                item(key = "completion") { CompletionCard(completion, item.date, onOpenActivity) }
+            }
             when (definition) {
                 is RunningWorkout -> running(definition)
                 is StrengthWorkout -> strength(definition)
@@ -128,7 +131,7 @@ private fun Header(item: QueuedWorkout) {
             listOfNotNull(sportLabel(item.sport), DATE.format(item.date)).joinToString(" · "),
             style = MaterialTheme.typography.bodyMedium,
         )
-        StatusBadge(stringResource(item.statusLabel()), item.statusTone())
+        PlanStatusBadge(item)
     }
 }
 

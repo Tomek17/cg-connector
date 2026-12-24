@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import pl.cgconnector.app.domain.workout.CompletionJson
 import pl.cgconnector.app.domain.workout.QueueStatus
 import pl.cgconnector.app.domain.workout.QueuedWorkout
 import pl.cgconnector.app.domain.workout.WorkoutSport
@@ -41,6 +42,8 @@ data class QueuedWorkoutEntity(
     /** Komunikat serwera (4xx przy wysyłce albo `last_error` outboxu). */
     @ColumnInfo(name = "last_error") val lastError: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Instant,
+    /** Pole `completion` z `GET /scheduled` bez zmian (plan kontra wykonanie); `null` = trening przed nami. */
+    @ColumnInfo(name = "completion_json") val completionJson: String? = null,
 )
 
 fun QueuedWorkoutEntity.toDomain() =
@@ -54,4 +57,5 @@ fun QueuedWorkoutEntity.toDomain() =
         createdInApp = clientId != null,
         deleteRequested = deleteRequested,
         canCopy = definitionJson != null,
+        completion = CompletionJson.decode(completionJson),
     )

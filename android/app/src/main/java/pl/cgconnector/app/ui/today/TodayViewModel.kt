@@ -37,7 +37,7 @@ data class TodayUiState(
     val today: LocalDate = LocalDate.MIN,
     /** Cel (start i czas docelowy); `null` = nie ustawiony. */
     val goal: RaceGoal? = null,
-    /** Najbliższy aktywny trening z kolejki (dziś lub później). */
+    /** Najbliższy aktywny, jeszcze niezrobiony trening z kolejki (dziś lub później). */
     val nextWorkout: QueuedWorkout? = null,
     val week: WeekSummary = WeekSummary(LocalDate.MIN, emptyList()),
     /** Ostatni pomiar VO2max dla biegu (albo pierwszego dostępnego sportu). */
@@ -127,7 +127,7 @@ class TodayViewModel
                 today: LocalDate,
             ): QueuedWorkout? =
                 queue
-                    .filter { !it.deleteRequested && it.status in ACTIVE && !it.date.isBefore(today) }
+                    .filter { !it.deleteRequested && it.status in ACTIVE && !it.date.isBefore(today) && it.completion?.isDone != true }
                     .minWithOrNull(compareBy<QueuedWorkout>({ it.date }, { it.id }))
         }
     }

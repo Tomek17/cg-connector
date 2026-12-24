@@ -14,7 +14,9 @@ import pl.cgconnector.app.domain.RefreshOutcome
 import pl.cgconnector.app.domain.ServerState
 import pl.cgconnector.app.domain.SyncStatus
 import pl.cgconnector.app.domain.Vo2MaxPoint
+import pl.cgconnector.app.domain.workout.CompletionStatus
 import pl.cgconnector.app.domain.workout.QueueStatus
+import pl.cgconnector.app.domain.workout.WorkoutCompletion
 import pl.cgconnector.app.testing.FakeActivityRepository
 import pl.cgconnector.app.testing.FakeGoalRepository
 import pl.cgconnector.app.testing.FakeStatsRepository
@@ -141,5 +143,17 @@ class TodayViewModelTest {
             )
 
         assertThat(TodayViewModel.nextWorkout(items, LocalDate.of(2026, 11, 25))?.id).isEqualTo(2L)
+    }
+
+    @Test
+    fun `next workout skips the one already done today`() {
+        val today = LocalDate.of(2026, 11, 25)
+        val items =
+            listOf(
+                queued(1, "Zrobiony", date = today).copy(completion = WorkoutCompletion(CompletionStatus.DONE)),
+                queued(2, "Jutro", date = today.plusDays(1)),
+            )
+
+        assertThat(TodayViewModel.nextWorkout(items, today)?.id).isEqualTo(2L)
     }
 }

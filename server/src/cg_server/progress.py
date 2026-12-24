@@ -134,13 +134,13 @@ def tagged(session: Session, *, user_id: int, tag: str) -> list[Activity]:
     )
 
 
-def _weighted(values: list[tuple[float | None, float]]) -> float | None:
+def weighted(values: list[tuple[float | None, float]]) -> float | None:
     present = [(v, w) for v, w in values if v is not None and w > 0]
     total = sum(w for _, w in present)
     return sum(v * w for v, w in present) / total if total else None
 
 
-def _lap_scale(activity: Activity, laps: list[queries.Lap]) -> float:
+def lap_scale(activity: Activity, laps: list[queries.Lap]) -> float:
     """Factor from lap distances to the activity's distance; 1 except on a treadmill."""
     total = sum(lap.distance_m or 0 for lap in laps)
     if activity.type_key not in TREADMILL_TYPES or not activity.distance_m or total <= 0:
@@ -159,10 +159,10 @@ def run_point(activity: Activity) -> RunPoint:
     ]
     if work and len(work) < len(laps):
         time = sum(lap.duration_s or 0 for lap in work)
-        dist = sum(lap.distance_m or 0 for lap in work) * _lap_scale(activity, laps)
+        dist = sum(lap.distance_m or 0 for lap in work) * lap_scale(activity, laps)
         pace = time / dist * 1000 if dist > 0 else None
-        hr = _weighted([(lap.avg_hr, lap.duration_s or 0) for lap in work])
-        cadence = _weighted([(lap.avg_cadence_spm, lap.duration_s or 0) for lap in work])
+        hr = weighted([(lap.avg_hr, lap.duration_s or 0) for lap in work])
+        cadence = weighted([(lap.avg_cadence_spm, lap.duration_s or 0) for lap in work])
         used = len(work)
     else:
         pace, hr, cadence = activity.avg_pace_s_per_km, activity.avg_hr, activity.avg_cadence_spm

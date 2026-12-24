@@ -36,6 +36,8 @@ data class QueuedWorkout(
     val deleteRequested: Boolean,
     /** Telefon ma definicję treningu (szkic z tej aplikacji), więc można go skopiować do kreatora. */
     val canCopy: Boolean = false,
+    /** Plan kontra wykonanie; `null` dla treningów przed nami i gdy serwer jest starszy niż ta funkcja. */
+    val completion: WorkoutCompletion? = null,
 ) {
     /**
      * Kolejka zawiera wyłącznie wpisy outboxu CG-connector (serwer nie pokazuje innych pozycji kalendarza
