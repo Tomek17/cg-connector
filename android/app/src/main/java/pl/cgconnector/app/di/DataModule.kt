@@ -50,8 +50,10 @@ import pl.cgconnector.app.data.onboarding.DataStoreSetupProgressStore
 import pl.cgconnector.app.data.onboarding.OnboardingRepository
 import pl.cgconnector.app.data.onboarding.ServerOnboardingRepository
 import pl.cgconnector.app.data.onboarding.SetupProgressStore
+import pl.cgconnector.app.data.update.AndroidUpdateNotifier
 import pl.cgconnector.app.data.update.GitHubUpdateChecker
 import pl.cgconnector.app.data.update.UpdateChecker
+import pl.cgconnector.app.data.update.UpdateNotifier
 import pl.cgconnector.app.data.settings.DataStoreServerConfigRepository
 import pl.cgconnector.app.data.settings.KeystoreTokenCipher
 import pl.cgconnector.app.data.settings.ServerConfigRepository
@@ -75,6 +77,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindUpdateChecker(impl: GitHubUpdateChecker): UpdateChecker
+
+    @Binds
+    abstract fun bindUpdateNotifier(impl: AndroidUpdateNotifier): UpdateNotifier
 
     @Binds
     abstract fun bindActivityRepository(impl: OfflineFirstActivityRepository): ActivityRepository

@@ -17,7 +17,7 @@ import pl.cgconnector.app.data.onboarding.LoginKeyMismatchException
 import pl.cgconnector.app.data.onboarding.OnboardingRepository
 import pl.cgconnector.app.data.onboarding.PendingInviteStore
 import pl.cgconnector.app.data.update.AppUpdate
-import pl.cgconnector.app.data.update.UpdateChecker
+import pl.cgconnector.app.data.update.UpdateMonitor
 import pl.cgconnector.app.domain.ConfigValidator
 import pl.cgconnector.app.domain.UrlError
 import pl.cgconnector.app.domain.UrlValidation
@@ -251,26 +251,12 @@ class AccountViewModel
         private fun stageFor(status: String?): GarminStage = if (status == "ok") GarminStage.CONNECTED else GarminStage.LOGIN
     }
 
-/** Sprawdzanie nowszej wersji aplikacji na GitHub Releases (raz przy otwarciu Ustawień). */
+/** Nowsza wersja aplikacji (karta na Dziś, w Ustawieniach i w kreatorze); sprawdza ją [UpdateMonitor]. */
 @HiltViewModel
 class UpdateViewModel
     @Inject
     constructor(
-        private val checker: UpdateChecker,
+        monitor: UpdateMonitor,
     ) : ViewModel() {
-        private val _update = MutableStateFlow<AppUpdate?>(null)
-        val update: StateFlow<AppUpdate?> = _update.asStateFlow()
-
-        init {
-            viewModelScope.launch {
-                _update.value =
-                    try {
-                        checker.check()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        null
-                    }
-            }
-        }
+        val update: StateFlow<AppUpdate?> = monitor.update
     }

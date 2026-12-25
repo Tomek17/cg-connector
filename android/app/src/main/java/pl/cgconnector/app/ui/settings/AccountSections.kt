@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -42,7 +43,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pl.cgconnector.app.BuildConfig
 import pl.cgconnector.app.R
+import pl.cgconnector.app.data.update.AppUpdate
 import pl.cgconnector.app.domain.UrlError
 
 /** Pierwsze uruchomienie z kodem zaproszenia od Tomka (zamiast wklejania tokenu). */
@@ -359,15 +362,29 @@ internal fun openInBrowser(
 @Composable
 fun UpdateSectionRoute(viewModel: UpdateViewModel = hiltViewModel()) {
     val update by viewModel.update.collectAsStateWithLifecycle()
-    val available = update ?: return
+    update?.let { UpdateContent(it) }
+}
+
+/** Ta sama informacja na ekranie Dziś, jako karta na samej górze. */
+@Composable
+fun UpdateCardRoute(viewModel: UpdateViewModel = hiltViewModel()) {
+    val update by viewModel.update.collectAsStateWithLifecycle()
+    update?.let { Card(Modifier.fillMaxWidth()) { UpdateContent(it, Modifier.padding(16.dp)) } }
+}
+
+@Composable
+private fun UpdateContent(
+    available: AppUpdate,
+    modifier: Modifier = Modifier,
+) {
     val uriHandler = LocalUriHandler.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(R.string.update_available, available.version),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
         )
-        Text(stringResource(R.string.update_hint), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.update_hint, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodyMedium)
         Button(onClick = { uriHandler.openUri(available.downloadUrl) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.update_download))
         }

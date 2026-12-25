@@ -600,7 +600,8 @@
     <string name="claude_code_label">Kod do Claude</string>
     <string name="copied">Skopiowano</string>
     <string name="update_available">Dostępna nowa wersja %1$s</string>
-    <string name="update_hint">Pobierz plik i zainstaluj go na obecną aplikację. Twoje dane zostaną.</string>
+    <string name="update_hint">Masz wersję %1$s. Pobierz plik i zainstaluj go na obecną aplikację. Twoje dane zostaną.</string>
+    <string name="update_channel">Nowe wersje aplikacji</string>
     <string name="update_download">Pobierz aktualizację</string>
     <string name="setup_step_of">Krok %1$d z %2$d</string>
     <string name="setup_welcome_title">Cześć! To CG-connector</string>

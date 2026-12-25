@@ -31,6 +31,12 @@ class RefreshScheduler
                     .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
                     .build()
             workManager.enqueueUniquePeriodicWork(CatchUpRefreshWorker.UNIQUE_NAME, ExistingPeriodicWorkPolicy.KEEP, catchUp)
+            // Nowsza wersja aplikacji: sprawdzana także wtedy, gdy nikt nie otwiera aplikacji.
+            val updateCheck =
+                PeriodicWorkRequestBuilder<UpdateCheckWorker>(UPDATE_CHECK_EVERY)
+                    .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
+                    .build()
+            workManager.enqueueUniquePeriodicWork(UpdateCheckWorker.UNIQUE_NAME, ExistingPeriodicWorkPolicy.KEEP, updateCheck)
         }
 
         /**
@@ -55,5 +61,6 @@ class RefreshScheduler
 
         private companion object {
             val CATCH_UP_EVERY: Duration = Duration.ofHours(2)
+            val UPDATE_CHECK_EVERY: Duration = Duration.ofHours(12)
         }
     }

@@ -33,6 +33,14 @@ import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Czy użytkownik pozwala aplikacji pokazywać powiadomienia. */
+internal fun Context.canPostNotifications(): Boolean =
+    NotificationManagerCompat.from(this).areNotificationsEnabled() &&
+        (
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        )
+
 /** Powiadomienia: trening nie dotarł na zegarek, stare dane, Garmin wymaga logowania. */
 @Singleton
 class AlertNotifier
@@ -67,7 +75,7 @@ class AlertNotifier
         }
 
         private fun post(alert: Alert) {
-            if (!canPost()) return
+            if (!context.canPostNotifications()) return
             ensureChannel()
             val (id, title, text) =
                 when (alert) {
@@ -105,14 +113,6 @@ class AlertNotifier
                 // Uprawnienie cofnięte w międzyczasie: bez powiadomienia.
             }
         }
-
-        private fun canPost(): Boolean =
-            NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-                (
-                    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                        PackageManager.PERMISSION_GRANTED
-                )
 
         private fun ensureChannel() {
             val manager = context.getSystemService(NotificationManager::class.java)
