@@ -55,6 +55,7 @@ import pl.cgconnector.app.ui.goal.presetLabel
 import pl.cgconnector.app.ui.queue.sportLabel
 import pl.cgconnector.app.ui.queue.statusLabel
 import pl.cgconnector.app.ui.queue.statusTone
+import pl.cgconnector.app.ui.settings.UpdateCardRoute
 import pl.cgconnector.app.ui.status.tone
 import pl.cgconnector.app.ui.sync.SyncNowButton
 import pl.cgconnector.app.ui.theme.StatusTone
@@ -89,6 +90,7 @@ fun TodayRoute(
         onOpenSettings = onOpenSettings,
         onOpenGoal = onOpenGoal,
         onOpenActivity = onOpenActivity,
+        updateCard = { UpdateCardRoute() },
     )
 }
 
@@ -102,6 +104,7 @@ fun TodayScreen(
     onOpenSettings: () -> Unit,
     onOpenGoal: () -> Unit,
     onOpenActivity: (Long) -> Unit = {},
+    updateCard: @Composable () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -116,6 +119,7 @@ fun TodayScreen(
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            updateCard()
             GoalCard(state.goal, state.today, onOpenGoal)
             NextWorkoutCard(state.nextWorkout, state.today, onOpenPlan)
             WeekCard(state.week, onOpenActivity)

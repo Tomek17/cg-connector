@@ -27,6 +27,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import pl.cgconnector.app.R
 import pl.cgconnector.app.data.onboarding.PendingInviteStore
+import pl.cgconnector.app.data.update.UpdateMonitor
 import pl.cgconnector.app.domain.InviteLink
 import pl.cgconnector.app.ui.navigation.CgNavHost
 import pl.cgconnector.app.ui.theme.CgTheme
@@ -38,6 +39,8 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var pendingInvite: PendingInviteStore
 
     @Inject lateinit var appRefresher: AppRefresher
+
+    @Inject lateinit var updateMonitor: UpdateMonitor
 
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -69,6 +72,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // Otwarcie aplikacji: świeże dane bez przeciągania listy (gdy ostatnie odświeżenie jest starsze niż 15 min).
         appRefresher.onForeground()
+        updateMonitor.onForeground()
     }
 
     override fun onNewIntent(intent: Intent) {

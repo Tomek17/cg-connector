@@ -30,7 +30,7 @@ Tomek wysyła Ci (SMS-em albo w komunikatorze) **link zaproszenia**, np. `https:
 2. Stuknij **Pobierz aplikację**: od razu pobierze się najnowszy plik `.apk`.
 3. Gdy telefon zapyta, pozwól przeglądarce **instalować nieznane aplikacje** (na Samsungu nazwy mogą się trochę różnić). Otwórz pobrany plik i stuknij **Zainstaluj**. Ostrzeżenie Google Play Protect: *Zainstaluj mimo to* (to normalne dla aplikacji spoza sklepu).
 
-Kolejne wersje aplikacja pokaże sama: w **Ustawieniach** pojawi się „Dostępna nowa wersja” z przyciskiem **Pobierz aktualizację**. Instalujesz ją na obecną aplikację, dane zostają.
+Kolejne wersje aplikacja pokaże sama: na ekranie **Dziś** (i w **Ustawieniach**) pojawi się „Dostępna nowa wersja” z przyciskiem **Pobierz aktualizację**, a gdy nie otwierasz aplikacji, przyjdzie powiadomienie (powtarzane co 3 dni, aż zainstalujesz). Instalujesz ją na obecną aplikację, dane zostają.
 
 ## Krok 3. Resztę prowadzi aplikacja
 

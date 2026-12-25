@@ -35,9 +35,20 @@ internal data class AssetDto(
     @SerialName("browser_download_url") val url: String,
 )
 
+/** Wynik sprawdzenia; [Failed] osobno, żeby brak sieci nie chował znanej już nowszej wersji. */
+sealed interface UpdateCheck {
+    data class Available(
+        val update: AppUpdate,
+    ) : UpdateCheck
+
+    data object UpToDate : UpdateCheck
+
+    /** Brak sieci albo błąd GitHuba. */
+    data object Failed : UpdateCheck
+}
+
 interface UpdateChecker {
-    /** Nowsze wydanie albo `null` (brak nowszego, brak sieci, błąd GitHuba). */
-    suspend fun check(): AppUpdate?
+    suspend fun check(): UpdateCheck
 }
 
 /** Pyta publiczne API GitHuba o najnowsze wydanie (bez tokenu, bez danych użytkownika). */
@@ -49,7 +60,7 @@ class GitHubUpdateChecker
         private val json: Json,
         @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     ) : UpdateChecker {
-        override suspend fun check(): AppUpdate? =
+        override suspend fun check(): UpdateCheck =
             withContext(ioDispatcher) {
                 runCatching {
                     val request =
@@ -59,11 +70,11 @@ class GitHubUpdateChecker
                             .header("Accept", "application/vnd.github+json")
                             .build()
                     client.newCall(request).execute().use { response ->
-                        if (!response.isSuccessful) return@use null
+                        if (!response.isSuccessful) return@use UpdateCheck.Failed
                         val release = json.decodeFromString<ReleaseDto>(response.body.string())
-                        latestNewer(release, BuildConfig.VERSION_NAME)
+                        latestNewer(release, BuildConfig.VERSION_NAME)?.let(UpdateCheck::Available) ?: UpdateCheck.UpToDate
                     }
-                }.getOrNull()
+                }.getOrDefault(UpdateCheck.Failed)
             }
 
         internal companion object {
