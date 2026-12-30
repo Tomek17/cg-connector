@@ -48,7 +48,7 @@ Dokumentacja nie obiecuje też wprost, że konto płatne chroni przed tą reguł
 1. Konsola Oracle → ☰ → **Billing & Cost Management** → **Upgrade and Manage Payment** → **Upgrade to Pay As You Go**. Oracle może na chwilę zablokować drobną kwotę na karcie.
 2. Zabezpieczenie przed przypadkowym kosztem: ☰ → **Billing & Cost Management** → **Budgets** → **Create Budget**. Kwota: 1 (w walucie konta), alert e-mail przy 1% kwoty. Dostaniesz mail, gdyby cokolwiek zaczęło kosztować.
 
-Niezależnie od tego raz w tygodniu pobieraj kopię bazy na laptopa (`pobierz-kopie-z-vps.sh`, opisane niżej). Nawet gdyby Oracle usunął maszynę, z tej kopii odtworzymy serwer na laptopie albo na nowej maszynie.
+Niezależnie od tego włącz automatyczne pobieranie kopii bazy na laptopa (`wlacz-automatyczne-kopie.sh`, opisane niżej). Nawet gdyby Oracle usunął maszynę, z tej kopii odtworzymy serwer na laptopie albo na nowej maszynie.
 
 ## Krok 4. Przeprowadzka (10 min)
 
@@ -100,7 +100,12 @@ Po powrocie nic nie trzeba zmieniać ani w claude.ai, ani w aplikacjach, bo adre
 
 Wszystkie polecenia wykonujesz z Ubuntu (WSL) na laptopie.
 
-- **Druga kopia bazy poza chmurą** (np. raz w tygodniu): `~/cg-connector/ops/vps/pobierz-kopie-z-vps.sh opc@92.5.126.13`. Pobiera najnowszą kopię do `C:\Users\<nazwa>\CG-kopie\vps` i trzyma 8 ostatnich.
+- **Druga kopia bazy poza chmurą, automatycznie:** uruchom raz `~/cg-connector/ops/vps/wlacz-automatyczne-kopie.sh opc@92.5.126.13`. Od razu pobiera pierwszą kopię, a potem Windows sam co 7 dni pobiera nową do `C:\Users\<nazwa>\CG-kopie\vps` i zostawia 3 najnowsze. Gdy laptop był wyłączony, nadrabia to po włączeniu. Stara kopia znika dopiero po sprawdzeniu nowej.
+  - Inny odstęp, np. co 3 dni: dopisz `3` na końcu polecenia.
+  - Przebieg i błędy: `pobieranie.log` w tym samym folderze.
+  - Kopia ręczna w dowolnej chwili: `~/cg-connector/ops/vps/pobierz-kopie-z-vps.sh opc@92.5.126.13`.
+  - Wyłączenie: `schtasks.exe /Delete /F /TN "CG-connector kopia z VPS"`.
+  - Dane treningowe w kopii nie są zaszyfrowane (tokeny Garmina są), więc chroni je tylko szyfrowanie dysku laptopa.
 - **Logowanie na VPS:** `ssh -i ~/.ssh/oracle-cg.key opc@92.5.126.13`.
 - **Aktualizacja serwera** (zamiast tej z laptopa):
 

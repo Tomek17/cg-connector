@@ -8,6 +8,8 @@ Dwa polecenia:
             (ten sam użytkownik co serwer), patrz backup.sh.
   mirror    skopiowanie jednej kopii (katalogu z datą) do drugiego miejsca, np. na dysk
             Windows (/mnt/c/...), i rotacja kopii w tym miejscu. Uruchamiane w WSL.
+            --verify najpierw sprawdza integralność baz w kopii źródłowej,
+            --keep-last N zostawia N najnowszych kopii zamiast liczyć dni.
 
 Rotacja dotyczy wyłącznie katalogów o nazwie RRRR-MM-DD_GGMMSS (tworzonych przez ten
 skrypt); wiek liczony jest z nazwy, nie z daty modyfikacji (dysk Windows jej nie
@@ -69,15 +71,47 @@ def snapshot(data_dir: Path, stamp: str) -> list[Path]:
     return copies
 
 
-def prune(root: Path, keep_days: int, now: datetime) -> list[str]:
-    """Usuwa z root katalogi kopii starsze niż keep_days (poza najnowszym)."""
-    if not root.is_dir():
-        return []
-    dated = sorted(
+def verify(copy: Path) -> None:
+    """Sprawdza, że kopia zawiera bazy i każda przechodzi integrity_check."""
+    dbs = sorted(p for p in copy.iterdir() if p.is_file() and p.suffix in DB_SUFFIXES)
+    if not dbs:
+        raise RuntimeError(f"w kopii {copy.name} nie ma żadnej bazy")
+    for db in dbs:
+        # immutable: baza w trybie WAL otwiera się bez tworzenia plików -wal/-shm.
+        con = sqlite3.connect(f"{db.resolve().as_uri()}?immutable=1", uri=True)
+        try:
+            (result,) = con.execute("PRAGMA integrity_check").fetchone()
+        except sqlite3.DatabaseError as exc:
+            result = str(exc)
+        finally:
+            con.close()
+        if result != "ok":
+            raise RuntimeError(f"kopia {db.name} nie przeszła integrity_check: {result}")
+
+
+def dated_copies(root: Path) -> list[tuple[datetime, Path]]:
+    """Katalogi kopii w root, od najstarszego."""
+    return sorted(
         (ts, p)
         for p in root.iterdir()
         if (ts := parse_stamp(p.name)) is not None and p.is_dir() and not p.is_symlink()
     )
+
+
+def prune_to(root: Path, keep_last: int) -> list[str]:
+    """Usuwa z root wszystkie katalogi kopii poza keep_last najnowszymi."""
+    removed = []
+    for _, path in dated_copies(root)[:-keep_last]:
+        shutil.rmtree(path)
+        removed.append(path.name)
+    return removed
+
+
+def prune(root: Path, keep_days: int, now: datetime) -> list[str]:
+    """Usuwa z root katalogi kopii starsze niż keep_days (poza najnowszym)."""
+    if not root.is_dir():
+        return []
+    dated = dated_copies(root)
     cutoff = now - timedelta(days=keep_days)
     removed = []
     for ts, path in dated[:-1]:
@@ -115,6 +149,8 @@ def main(argv: list[str] | None = None) -> int:
     p_mirror = sub.add_parser("mirror")
     p_mirror.add_argument("--src", type=Path, required=True)
     p_mirror.add_argument("--dest", type=Path, required=True)
+    p_mirror.add_argument("--verify", action="store_true")
+    p_mirror.add_argument("--keep-last", type=int)
     for p in (p_snap, p_mirror):
         p.add_argument("--stamp", required=True)
         p.add_argument("--keep-days", type=int, default=14)
@@ -124,6 +160,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"nieprawidłowy znacznik kopii: {args.stamp!r}")
     if args.keep_days < 1:
         parser.error("--keep-days musi być >= 1")
+    if args.cmd == "mirror" and args.keep_last is not None and args.keep_last < 1:
+        parser.error("--keep-last musi być >= 1")
     # Kopie (katalogi i pliki) dostępne tylko dla właściciela.
     os.umask(0o077)
     now = datetime.now()
@@ -136,11 +174,17 @@ def main(argv: list[str] | None = None) -> int:
             print(f"OK: {c.name} -> backups/{args.stamp}/{c.name} (integrity_check: ok)")
         root = args.data / "backups"
     else:
+        if args.verify:
+            verify(args.src / args.stamp)
         final = mirror(args.src, args.dest, args.stamp)
         print(f"OK: kopia {args.stamp} -> {final}")
         root = args.dest
 
-    for name in prune(root, args.keep_days, now):
+    if args.cmd == "mirror" and args.keep_last is not None:
+        removed = prune_to(root, args.keep_last)
+    else:
+        removed = prune(root, args.keep_days, now)
+    for name in removed:
         print(f"Usunięto starą kopię: {root / name}")
     return 0
 

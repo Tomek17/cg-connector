@@ -70,10 +70,12 @@ autostart_installed() {
   schtasks.exe /Query /TN "${AUTOSTART_TASK}" >/dev/null 2>&1
 }
 
+# run_windows_script <plik.ps1> [parametry...]
 run_windows_script() {
   local script="${REPO_DIR}/ops/windows/$1"
+  shift
   command -v powershell.exe >/dev/null 2>&1 || return 1
-  (cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "${script}")")
+  (cd /mnt/c && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "${script}")" "$@")
 }
 
 confirm() {
